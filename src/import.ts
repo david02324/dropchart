@@ -2,15 +2,12 @@ import { unzip, type Unzipped } from 'fflate'
 import type { Chart, ChartSet } from './chart.ts'
 import { parseOsu } from './formats/osu.ts'
 
-const VIDEO = /\.(avi|flv|mp4|mkv|mov|wmv|webm|m4v)$/i
 const ARCHIVE = /\.(osz|zip)$/i
 const OSU = /\.osu$/i
 
 function extract(data: Uint8Array): Promise<Unzipped> {
   return new Promise((resolve, reject) => {
-    unzip(data, { filter: (file) => !VIDEO.test(file.name) }, (error, files) =>
-      error ? reject(error) : resolve(files),
-    )
+    unzip(data, (error, files) => (error ? reject(error) : resolve(files)))
   })
 }
 

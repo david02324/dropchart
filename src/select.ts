@@ -1,5 +1,10 @@
 import type { Chart, ChartSet } from './chart.ts'
-import { byId, el } from './dom.ts'
+import { byId, el, say } from './dom.ts'
+import { play } from './play/play.ts'
+import { showResult } from './result.ts'
+import { osuMania } from './rules/osu.ts'
+import type { Ruleset } from './rules/ruleset.ts'
+import { save, settings } from './settings.ts'
 
 const MIME: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -13,6 +18,8 @@ const FALLOFF = [1, 1, 0.6, 0.25]
 const SWAP = 140
 const WHEEL_STEP = 50
 const WHEEL_GAP = 70
+const RULES: Record<Chart['format'], Ruleset> = { osu: osuMania }
+const AUTO = import.meta.env.DEV && new URLSearchParams(location.search).has('auto')
 
 interface Entry {
   set: ChartSet
@@ -39,6 +46,7 @@ let index = 0
 let swap = 0
 let scrolled = 0
 let scrollAt = 0
+let busy = false
 
 function clock(ms: number): string {
   const total = Math.round(ms / 1000)
@@ -135,6 +143,22 @@ function pick(chart: number) {
   refresh(artUrl(entry) !== before)
 }
 
+async function begin() {
+  const entry = entries[index]
+  if (!entry || busy) return
+  busy = true
+  const chart = current(entry)
+  const rules = RULES[chart.format]
+  say('')
+  try {
+    const session = await play(entry.set, chart, rules, AUTO, settings.video)
+    if (session) await showResult(chart, rules, session)
+  } catch (error) {
+    say(error instanceof Error ? error.message : 'Could not start')
+  }
+  busy = false
+}
+
 function songRow(set: ChartSet): HTMLElement {
   const first = set.charts[0]
   const keys = [...new Set(set.charts.map((chart) => `${chart.keys}K`))].join(' ')
@@ -152,7 +176,10 @@ function songRow(set: ChartSet): HTMLElement {
 export function addSet(set: ChartSet) {
   const entry: Entry = { set, chart: 0, node: songRow(set), art: new Map() }
   entry.node.style.opacity = '0'
-  entry.node.addEventListener('click', () => go(entries.indexOf(entry)))
+  entry.node.addEventListener('click', () => {
+    if (entries[index] === entry) void begin()
+    else go(entries.indexOf(entry))
+  })
   entries.push(entry)
   wheel.append(entry.node)
   count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
@@ -167,15 +194,31 @@ export function addSet(set: ChartSet) {
   refresh(entries.length > 1)
 }
 
+const videoToggle = byId('video-toggle')
+
+function showVideoSetting() {
+  videoToggle.textContent = settings.video ? 'Video on' : 'Video off'
+  videoToggle.setAttribute('aria-pressed', String(settings.video))
+}
+
+videoToggle.addEventListener('click', () => {
+  settings.video = !settings.video
+  save()
+  showVideoSetting()
+  videoToggle.blur()
+})
+showVideoSetting()
+
 window.addEventListener('resize', layout)
 
 window.addEventListener('keydown', (event) => {
-  if (entries.length === 0 || event.metaKey || event.ctrlKey || event.altKey) return
+  if (entries.length === 0 || busy || event.metaKey || event.ctrlKey || event.altKey) return
   const entry = entries[index]
   if (event.key === 'ArrowUp') go(index - 1)
   else if (event.key === 'ArrowDown') go(index + 1)
   else if (event.key === 'ArrowLeft') pick(entry.chart - 1)
   else if (event.key === 'ArrowRight') pick(entry.chart + 1)
+  else if (event.key === 'Enter') void begin()
   else return
   event.preventDefault()
 })
@@ -183,6 +226,7 @@ window.addEventListener('keydown', (event) => {
 root.addEventListener(
   'wheel',
   (event) => {
+    if (busy) return
     scrolled += event.deltaY
     if (Math.abs(scrolled) < WHEEL_STEP || event.timeStamp - scrollAt < WHEEL_GAP) return
     go(index + Math.sign(scrolled))

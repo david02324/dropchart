@@ -4,6 +4,12 @@ export interface Note {
   end?: number
 }
 
+export interface ScrollPoint {
+  time: number
+  beatLength: number
+  velocity: number
+}
+
 export interface Chart {
   format: 'osu'
   title: string
@@ -13,7 +19,12 @@ export interface Chart {
   keys: number
   audioFile: string
   backgroundFile?: string
+  videoFile?: string
+  videoOffset?: number
   previewTime?: number
+  od: number
+  hp: number
+  scroll: ScrollPoint[]
   notes: Note[]
   duration: number
 }

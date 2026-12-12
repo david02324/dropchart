@@ -8,3 +8,10 @@ export function el(tag: string, className: string, text?: string): HTMLElement {
   if (text !== undefined) node.textContent = text
   return node
 }
+
+export function say(message: string) {
+  for (const status of document.querySelectorAll('.status')) {
+    status.textContent = message
+    status.classList.toggle('on', message !== '')
+  }
+}

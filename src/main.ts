@@ -1,17 +1,9 @@
-import { byId } from './dom.ts'
+import { byId, say } from './dom.ts'
 import { importFile } from './import.ts'
 import { addSet, go } from './select.ts'
 
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
-const statuses = document.querySelectorAll('.status')
-
-function say(message: string) {
-  for (const status of statuses) {
-    status.textContent = message
-    status.classList.toggle('on', message !== '')
-  }
-}
 
 async function take(files: Iterable<File>) {
   for (const file of files) {
@@ -49,11 +41,11 @@ window.addEventListener('drop', (event) => {
   event.preventDefault()
   depth = 0
   overlay.classList.remove('on')
-  if (event.dataTransfer?.files.length) void take(event.dataTransfer.files)
+  if (event.dataTransfer?.files.length) void take([...event.dataTransfer.files])
 })
 
 input.addEventListener('change', () => {
-  if (input.files?.length) void take(input.files)
+  if (input.files?.length) void take([...input.files])
   input.value = ''
 })
 

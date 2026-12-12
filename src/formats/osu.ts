@@ -1,7 +1,13 @@
-import type { Chart, Note } from '../chart.ts'
+import type { Chart, Note, ScrollPoint } from '../chart.ts'
 
 const MANIA = 3
 const HOLD = 128
+const EARLY_VERSION_OFFSET = 24
+const DEFAULT_BEAT_LENGTH = 1000
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
 
 function readSections(text: string): Map<string, string[]> {
   const sections = new Map<string, string[]>()
@@ -37,7 +43,50 @@ function readBackground(lines: string[] | undefined): string | undefined {
   return undefined
 }
 
+function readScroll(lines: string[] | undefined, offset: number): ScrollPoint[] {
+  const groups = new Map<number, { timing?: number; velocity?: number }>()
+  for (const line of lines ?? []) {
+    const parts = line.split(',')
+    const time = Number(parts[0]) + offset
+    const beatLength = Number(parts[1])
+    if (!Number.isFinite(time) || !Number.isFinite(beatLength)) continue
+    const group = groups.get(time) ?? {}
+    const uninherited = parts.length < 7 || parts[6].trim().startsWith('1')
+    if (uninherited) group.timing = clamp(beatLength, 6, 60000)
+    else group.velocity = beatLength < 0 ? clamp(100 / -beatLength, 0.01, 10) : 1
+    groups.set(time, group)
+  }
+  const points: ScrollPoint[] = []
+  let beatLength = DEFAULT_BEAT_LENGTH
+  let velocity = 1
+  for (const time of [...groups.keys()].sort((a, b) => a - b)) {
+    const group = groups.get(time)!
+    if (group.timing !== undefined) {
+      beatLength = group.timing
+      velocity = 1
+    }
+    if (group.velocity !== undefined) velocity = group.velocity
+    points.push({ time, beatLength, velocity })
+  }
+  return points
+}
+
+function readNumber(pairs: Map<string, string>, key: string, fallback: number): number {
+  const value = Number(pairs.get(key))
+  return Number.isFinite(value) ? value : fallback
+}
+
+function readVideo(lines: string[] | undefined): { file: string; offset: number } | undefined {
+  for (const line of lines ?? []) {
+    const match = /^(?:Video|1),(-?[\d.]+),"?([^",]+)"?/.exec(line)
+    if (match) return { file: match[2], offset: Number(match[1]) || 0 }
+  }
+  return undefined
+}
+
 export function parseOsu(text: string): Chart | null {
+  const version = Number(/osu file format v(\d+)/.exec(text.slice(0, 200))?.[1] ?? 14)
+  const offset = version < 5 ? EARLY_VERSION_OFFSET : 0
   const sections = readSections(text)
   const general = readPairs(sections.get('General'))
   if (Number(general.get('Mode') ?? 0) !== MANIA) return null
@@ -51,13 +100,13 @@ export function parseOsu(text: string): Chart | null {
   for (const line of sections.get('HitObjects') ?? []) {
     const parts = line.split(',')
     const x = Number(parts[0])
-    const time = Number(parts[2])
+    const time = Number(parts[2]) + offset
     const type = Number(parts[3])
     if (!Number.isFinite(x) || !Number.isFinite(time)) continue
     const lane = Math.min(keys - 1, Math.max(0, Math.floor((x * keys) / 512)))
     const note: Note = { time, lane }
     if (type & HOLD) {
-      const end = Number((parts[5] ?? '').split(':')[0])
+      const end = Number((parts[5] ?? '').split(':')[0]) + offset
       if (Number.isFinite(end) && end > time) note.end = end
     }
     notes.push(note)
@@ -66,6 +115,7 @@ export function parseOsu(text: string): Chart | null {
   notes.sort((a, b) => a.time - b.time || a.lane - b.lane)
 
   const preview = Number(general.get('PreviewTime'))
+  const video = readVideo(sections.get('Events'))
   return {
     format: 'osu',
     title: metadata.get('Title') ?? '',
@@ -75,7 +125,12 @@ export function parseOsu(text: string): Chart | null {
     keys,
     audioFile: general.get('AudioFilename') ?? '',
     backgroundFile: readBackground(sections.get('Events')),
+    videoFile: video?.file,
+    videoOffset: video ? video.offset + offset : undefined,
     previewTime: Number.isFinite(preview) && preview >= 0 ? preview : undefined,
+    od: clamp(readNumber(difficulty, 'OverallDifficulty', 5), 0, 10),
+    hp: clamp(readNumber(difficulty, 'HPDrainRate', 5), 0, 10),
+    scroll: readScroll(sections.get('TimingPoints'), offset),
     notes,
     duration: notes.reduce((max, n) => Math.max(max, n.end ?? n.time), 0),
   }

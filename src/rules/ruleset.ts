@@ -1,0 +1,45 @@
+import type { Chart } from '../chart.ts'
+
+export interface Tier {
+  id: string
+  label: string
+}
+
+export interface Judged {
+  lane: number
+  tier: string
+  offset: number
+}
+
+export interface ObjectView {
+  start: number
+  end?: number
+  lane: number
+  hit: boolean
+  missed: boolean
+  holding: boolean
+  done: boolean
+}
+
+export interface Session {
+  readonly lanes: ObjectView[][]
+  readonly counts: Record<string, number>
+  score: number
+  accuracy: number
+  combo: number
+  maxCombo: number
+  rank: string
+  finished: boolean
+  press(lane: number, time: number): void
+  release(lane: number, time: number): void
+  advance(time: number): void
+  drain(): Judged[]
+}
+
+export interface Ruleset {
+  id: string
+  name: string
+  tiers: Tier[]
+  maxScore: number
+  start(chart: Chart): Session
+}

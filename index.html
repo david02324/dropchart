@@ -52,12 +52,33 @@
         <span class="mark">Dropchart</span>
         <span class="select-tools">
           <span id="count" class="meta"></span>
+          <button id="video-toggle" class="add meta" type="button"></button>
           <label class="add meta" for="file">Add files</label>
         </span>
       </div>
       <div class="select-foot">
         <p class="status" role="status"></p>
-        <p class="meta">Up / Down song &nbsp; Left / Right difficulty</p>
+        <p class="meta">Up / Down song &nbsp; Left / Right difficulty &nbsp; Enter play</p>
+      </div>
+    </section>
+
+    <section id="play" class="screen">
+      <canvas id="backdrop"></canvas>
+      <canvas id="field"></canvas>
+    </section>
+
+    <section id="result" class="screen result">
+      <div class="result-rank" id="result-rank"></div>
+      <div class="result-body">
+        <h2 id="result-title"></h2>
+        <p id="result-chart" class="meta"></p>
+        <p id="result-score" class="result-score"></p>
+        <dl class="result-lines">
+          <div><dt class="meta">Accuracy</dt><dd id="result-accuracy"></dd></div>
+          <div><dt class="meta">Max combo</dt><dd id="result-combo"></dd></div>
+        </dl>
+        <ul id="result-counts" class="counts"></ul>
+        <p class="meta">Enter back</p>
       </div>
     </section>
 
