@@ -19,7 +19,7 @@ const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
 
 const PACKED = /\.(osz|zip|osk)$/i
-const SIMFILE = /\.(sm|ssc)$/i
+const SIMFILE = /\.(sm|ssc|bms|bme|bml)$/i
 
 interface Dropped {
   path: string

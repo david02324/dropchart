@@ -55,6 +55,8 @@ src/play/play.ts     플레이 화면: 음원 재생, 시계, 키 입력, Canvas
 src/play/scroll.ts   스크롤 위치 계산 (BPM·SV 반영)
 src/play/bars.ts     마디선 시각 계산 (lazer `BarLineGenerator`)
 src/play/keys.ts     키 수별 기본 키 배치 (1~10K)
+src/play/keysounds.ts BMS 키음: 파일 찾기(확장자 대체), 디코딩, 배경 채널을 한 트랙으로 미리 섞기, 미리듣기용 20초 클립
+src/play/bga.ts      BMS BGA: 그림(기본·레이어·미스)과 영상을 배경에 그린다
 src/play/video.ts    배경 영상: mp4·webm 은 <video>, avi·flv 안의 H.264 는 WebCodecs 로 디코딩
 src/settings.ts      설정 값 (localStorage): 음량·스크롤 속도·판정선 높이·오프셋·영상·키 배치
 src/options.ts       설정 화면 (원이 가운데로 와서 그 안에 항목이 뜬다)
@@ -64,6 +66,7 @@ src/result.ts        결과 화면
 src/rules/ruleset.ts 게임별 규칙 인터페이스 (Ruleset·Session)
 src/rules/osu.ts     osu!mania 규칙 (판정 범위·롱노트·점수·랭크)
 src/rules/stepmania.ts StepMania 규칙 (판정 범위·홀드·롤·지뢰·점수·등급·체력)
+src/rules/bms.ts      BMS 규칙 (판정 범위·롱노트·EX 점수·그루브 게이지)
 src/rules/osu-stars.ts osu!mania 별점 계산 (lazer 난이도 계산기, 공식 값과 대조 검증)
 src/skin.ts          osu!mania 스킨(`.osk`): `skin.ini` 의 `[Mania]` 해석, 이미지·애니메이션 프레임 찾기, IndexedDB `skins` 저장·선택·삭제
 src/library.ts       보관함 (IndexedDB `dropchart`/`files`): 넣은 파일을 원본 바이트 그대로 저장·복원·삭제, 사용량 조회
@@ -77,6 +80,7 @@ src/import.ts        파일 → ChartSet[] (압축 풀기, 포맷 분기, 심파
 src/chart.ts         Chart·Note·ScrollPoint·ChartSet 타입 (시간은 ms, lane 은 0부터)
 src/formats/osu.ts   .osu 파서 (Mode 3 만, 나머지는 null; OD·HP·타이밍 포인트 포함)
 src/formats/sm.ts    .sm/.ssc 파서 (dance 계열만), 박↔시간 계산(BPM·정지·딜레이·워프)
+src/formats/bms.ts    .bms/.bme/.bml 파서 (5키·7키 싱글만, 나머지는 null)
 src/style.css
 ```
 
@@ -127,12 +131,20 @@ src/style.css
 - 타이밍: BPM 변화·정지·딜레이·워프(.sm 의 음수 BPM·음수 정지 포함)·`#SCROLLS`·`#FAKES`, `.ssc` 의 채보별 타이밍. 전역 오프셋은 StepMania 기본값(+8ms). 워프 안의 노트는 버리고, `#SPEEDS` 는 무시한다.
 - StepMania 와 다른 점: 화살표가 아니라 이 화면의 막대 노트로, 위가 아니라 아래로 떨어진다(스크롤 속도는 설정 값). 지뢰는 원 안에 X, 리프트는 테두리만, 롤은 몸통에 줄무늬. 마디선·타격음·osu 스킨의 지뢰 그림은 없다. Good·Bad 로 친 노트는 원 게임처럼 남아서 지나가는데, 여기서는 놓친 노트처럼 옅게 그린다. 실패 방식은 즉시 실패로 가정했다(기본값을 소스에서 확인하지 못함).
 - StepMania 검증은 직접 만든 시험용 심파일과 스크립트 계산으로만 했다. 실제 배포 팩이나 StepMania 실행 결과와 대조하지 않았다.
+- BMS(`.bms`/`.bme`/`.bml`): 곡 폴더나 zip 을 끌어다 놓으면 들어온다(폴더마다 한 곡, 그 안의 채보 파일마다 난이도 하나). 5키·7키 싱글만 받고 더블(2P 채널을 쓰는 채보)·`.pms` 는 건너뛴다. rar·7z 는 못 푼다. 텍스트는 UTF-8 이 아니면 Shift-JIS 로 읽는다.
+- BMS 줄 배치: 맨 왼쪽이 스크래치(폭 1.5배), 그 오른쪽이 건반. `Chart.keys` 는 줄 수(6·8)이고 `Chart.scratch` 가 켜져 있으며, 화면에는 `7K` 로 적는다(`keyName`). 키 배치는 `5S`·`7S` 라는 이름으로 따로 저장한다(기본 왼쪽 Shift + 건반, 설정 화면에서 `7K + scratch`). 스크래치는 키 하나다(실제 턴테이블의 양방향은 없음).
+- BMS 소리: 음원 파일이 없으므로 플레이에 들어갈 때 쓰이는 키음을 전부 디코딩하고(`Loading sounds 42%`), 배경 채널(01)은 `OfflineAudioContext` 로 한 트랙에 미리 섞어 기존 음원 경로로 재생한다. 연주 노트의 키음은 키를 누를 때 낸다(안 누르면 그 소리는 빠진다, 타격음 설정과 무관). 같은 키음이 다시 울리면 앞의 것을 끊는다. `.wav` 로 적혀 있는데 파일이 `.ogg` 등이면 확장자를 바꿔 찾는다. 마지막으로 준비한 한 곡은 메모리에 남겨 Retry 가 바로 된다. 곡 선택의 미리듣기는 곡의 40% 지점부터 20초를 키음까지 섞어 만든 클립이다(채보 4개까지 메모리에 보관).
+- BMS 타이밍: 마디 길이(02), BPM(03·08), STOP(09), 롱노트(`#LNOBJ`, 5x 채널 = `#LNTYPE 1`), 지뢰(Dx). `#RANDOM` 은 항상 1 로 고정한다(채보 해시와 기록이 안 흔들리게). 숨김 노트(3x)·`#LNTYPE 2`·`#SCROLL`·bmson 은 없다.
+- BMS 규칙의 수치는 beatoraja 기본값과 같다(코드는 옮기지 않았다, beatoraja 는 GPL-3.0): 7키 판정 ±20/60/150ms, BAD 는 늦게 280·빨리 220ms, 5키는 20/50/100/150, 스크래치는 +10ms, 전부 `#RANK` 배율(25~125%, 없으면 75%)을 곱한다. 빈 POOR 는 노트 500ms 전~150ms 뒤에 헛친 경우(7키는 콤보 유지). 롱노트는 한 노트로 세고 머리 판정을 끝까지 누르면 그대로 받는다: 끝 200ms 안쪽에서 떼면 머리 판정과 뗀 판정 중 나쁜 쪽, 더 일찍 떼면 BAD. 점수는 EX 점수(PGREAT 2·GREAT 1), 등급은 AAA~F(9분의 n), 게이지는 그루브 한 종류(20%에서 시작, 최소 2%, 회복 `#TOTAL`/노트 수, GOOD 은 절반, BAD -3·POOR -6·빈 POOR -2, 7키 80%·5키 75% 이상이면 Clear). 도중 실패는 없고 결과 화면에 `Clear`/`Failed` 를 적으며 Failed 도 기록에 남는다. 게이지 막대에 클리어 선을 긋는다.
+- BMS BGA: 기본(04)·레이어(07, 검정은 투명)·미스(06, POOR 뒤 0.5초) 그림을 배경에 화면을 덮게 그린다(원 게임의 정사각 틀이 아님). 영상은 첫 번째 것만, 브라우저가 푸는 코덱만 나온다(`.mpg` 는 안 나오고 사유를 적는다). MPEG-1 디코더를 넣을지는 실제 BMS 에서 비율을 본 뒤 정한다.
+- BMS 검증은 직접 만든 시험용 채보(BPM 변화·STOP·롱노트 두 방식·지뢰·BGA)와 자동 재생으로만 했다. 실제 배포 BMS 나 beatoraja 실행 결과와 대조하지 않았다. 지뢰 피해량(값/2 %)과 노트 선택 규칙(늦은 BAD 보다 다음 노트의 GOOD 이상을 우선)은 확인하지 못한 가정이다. 줄 폭은 원 게임 스킨 값이 아니다.
 - 플레이 중 끊김 방지: 플레이 화면이 떠 있는 동안에는 보관함 백그라운드 로딩(`main.ts` 의 `idle`)과 곡 선택 화면 박자 효과를 멈춘다. 플레이 시작 후 첫 네 프레임에 타격 빛·테두리·지뢰·콤보 숫자·판정 글자를 거의 안 보이게(불투명도 1%) 한 번씩 그려서 브라우저의 첫 사용 준비를 첫 노트 전에 끝낸다(기본 화면만, 스킨 화면은 아직). 지뢰는 미리 그린 그림을 찍는다. 플레이 중 곡선 경로를 매 프레임 그리면 첫 사용 때 프레임이 떨어진다. 플레이 캔버스의 이미지 보간 품질은 `medium` 이다: `high` 는 스킨의 큰 이미지(스테이지 좌우 등)를 매 프레임 늘일 때 너무 비싸서 고해상도 화면에서 144fps 가 100 안팎으로, 캔버스가 더 크면 40 아래로 떨어졌다.
 
 ## 다음 할 일
 
 1. osu!mania 마무리: 실제 `.osz` 로 검증(체력 배율을 lazer 값과 대조)
 2. StepMania 마무리: 실제 팩으로 검증, 화살표 노트·업스크롤 여부 결정
+3. BMS 마무리: 실제 BMS 로 검증, MPEG-1 BGA 여부 결정, 더블·PMS·게이지 종류
 4. 포맷 추가: `.qua`
 5. 기본 수록 곡 늘리기 (지금 1곡)
 
@@ -142,6 +154,7 @@ src/style.css
 
 - osu!mania: 기준은 osu!lazer (ppy/osu, MIT). stable 은 비공개라 기준으로 삼지 않는다. 옮긴 내용은 `THIRD_PARTY_NOTICES.md` 에 고지.
 - StepMania: 기준은 StepMania 5.1 (stepmania/stepmania, MIT 계열 허용 라이선스) 의 dance 게임 기본 설정과 기본 테마 수치. 같은 식으로 고지.
+- BMS: 기준은 beatoraja 의 기본 판정·게이지 수치. beatoraja 는 GPL-3.0 이라 코드를 옮기지 않고 수치와 동작만 맞춰 새로 쓴다. LR2 는 비공개라 기준으로 삼지 않는다.
 
 ## 미정
 

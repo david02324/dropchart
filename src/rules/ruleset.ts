@@ -34,6 +34,8 @@ export interface Session {
   rank: string
   health: number
   failed: boolean
+  border?: number
+  verdict?: string
   finished: boolean
   press(lane: number, time: number): void
   release(lane: number, time: number): void

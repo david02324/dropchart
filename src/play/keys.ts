@@ -1,4 +1,4 @@
-const LAYOUTS: Record<number, string[]> = {
+const LAYOUTS: Record<string, string[]> = {
   1: ['Space'],
   2: ['KeyF', 'KeyJ'],
   3: ['KeyF', 'Space', 'KeyJ'],
@@ -8,10 +8,12 @@ const LAYOUTS: Record<number, string[]> = {
   7: ['KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL'],
   8: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
   9: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
+  '5S': ['ShiftLeft', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK'],
+  '7S': ['ShiftLeft', 'KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL'],
   10: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyV', 'KeyN', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
 }
 
-export function layoutFor(keys: number): string[] | undefined {
+export function layoutFor(keys: number | string): string[] | undefined {
   return LAYOUTS[keys]
 }
 

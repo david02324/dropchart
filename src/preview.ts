@@ -1,4 +1,5 @@
 import type { Chart, ChartSet } from './chart.ts'
+import { renderClip } from './play/keysounds.ts'
 import { settings } from './settings.ts'
 
 const DELAY = 300
@@ -24,6 +25,7 @@ function level(): number {
 let player: HTMLAudioElement | undefined
 let source: Chart | undefined
 let playing = ''
+let shift = 0
 let timer = 0
 let listener: (state: 'playing' | 'blocked') => void = () => undefined
 
@@ -104,7 +106,7 @@ function release() {
 
 export function previewState(): { chart: Chart; time: number; level: number } | undefined {
   if (!player || !source || player.paused) return undefined
-  return { chart: source, time: player.currentTime * 1000, level: settings.volume > 0 ? Math.min(1, player.volume / settings.volume) : 1 }
+  return { chart: source, time: shift + player.currentTime * 1000, level: settings.volume > 0 ? Math.min(1, player.volume / settings.volume) : 1 }
 }
 
 export function applyVolume() {
@@ -132,24 +134,28 @@ export function stopPreview() {
 
 export function preview(set: ChartSet, chart: Chart) {
   const name = chart.audioFile.replace(/\\/g, '/').toLowerCase()
-  const key = `${set.id}/${name}/${chart.previewTime ?? -1}`
+  const keyed = chart.format === 'bms'
+  const key = `${set.id}/${keyed ? 'bms' : name}/${chart.previewTime ?? -1}`
   if (key === playing) return
   stopPreview()
   playing = key
   const bytes = set.files.get(name)
-  if (!bytes) return
-  timer = window.setTimeout(() => {
+  if (!bytes && !keyed) return
+  timer = window.setTimeout(async () => {
     const type = TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? ''
-    const element = new Audio(URL.createObjectURL(new Blob([bytes as BlobPart], { type })))
+    const clip = keyed ? await renderClip(set, chart).catch(() => undefined) : undefined
+    if (playing !== key || (keyed && !clip)) return
+    const element = new Audio(URL.createObjectURL(clip?.blob ?? new Blob([bytes as BlobPart], { type })))
     let point = 0
     player = element
+    shift = clip?.from ?? 0
     source = chart
     element.volume = 0
     element.addEventListener(
       'loadedmetadata',
       () => {
         const wanted = (chart.previewTime ?? -1) / 1000
-        point = wanted < 0 || wanted > element.duration ? 0.4 * element.duration : wanted
+        point = clip ? 0 : wanted < 0 || wanted > element.duration ? 0.4 * element.duration : wanted
         element.currentTime = point
         if (player !== element) return
         const begin = () => {

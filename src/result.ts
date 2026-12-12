@@ -6,7 +6,7 @@ export function showResult(chart: Chart, ruleset: Ruleset, session: Session, bef
   const screen = byId('result')
   byId('result-rank').textContent = session.rank
   byId('result-title').textContent = chart.title
-  byId('result-chart').textContent = `${chart.artist} / ${chart.version} / ${ruleset.name} rules`
+  byId('result-chart').textContent = `${chart.artist} / ${chart.version} / ${ruleset.name} rules${session.verdict ? ` / ${session.verdict}` : ''}`
   byId('result-score').textContent = session.score.toLocaleString('en-US')
   byId('result-best').textContent =
     before === undefined

@@ -1,4 +1,4 @@
-import type { Chart, ChartSet } from './chart.ts'
+import { keyName, type Chart, type ChartSet } from './chart.ts'
 import { byId, el, say } from './dom.ts'
 import { forgetFile, known } from './library.ts'
 import { openPanel } from './panel.ts'
@@ -10,6 +10,7 @@ import { startPulse } from './pulse.ts'
 import { showResult } from './result.ts'
 import { osuMania } from './rules/osu.ts'
 import { stepMania } from './rules/stepmania.ts'
+import { bms } from './rules/bms.ts'
 import type { Ruleset } from './rules/ruleset.ts'
 import { best, plays, saveScore } from './scores.ts'
 import { save, settings } from './settings.ts'
@@ -26,7 +27,7 @@ const FALLOFF = [1, 1, 0.6, 0.25]
 const SWAP = 140
 const WHEEL_STEP = 50
 const WHEEL_GAP = 70
-const RULES: Record<Chart['format'], Ruleset> = { osu: osuMania, sm: stepMania }
+const RULES: Record<Chart['format'], Ruleset> = { osu: osuMania, sm: stepMania, bms }
 const AUTO = import.meta.env.DEV && new URLSearchParams(location.search).has('auto')
 
 interface Entry {
@@ -117,7 +118,7 @@ function paint() {
   const length = chart.notes.length ? chart.duration - chart.notes[0].time : 0
   const facts = [
     RULES[chart.format].name,
-    `${chart.keys}K / ${plural(taps, 'note')} / ${plural(holds, 'hold')}`,
+    `${keyName(chart)} / ${plural(taps, 'note')} / ${plural(holds, 'hold')}`,
     `${clock(Math.round(length))} / ${tempo(chart)} BPM`,
     RULES[chart.format].facts(chart),
   ]
@@ -240,7 +241,7 @@ async function begin() {
 
 function songRow(set: ChartSet): HTMLElement {
   const first = set.charts[0]
-  const keys = [...new Set(set.charts.map((chart) => `${chart.keys}K`))].join(' ')
+  const keys = [...new Set(set.charts.map((chart) => keyName(chart)))].join(' ')
   const row = el('li', 'song')
   const name = el('div', 'song-name')
   name.append(

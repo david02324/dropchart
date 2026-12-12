@@ -7,7 +7,7 @@ import { definePanel, openPanel, showPanel } from './panel.ts'
 import { bindingFor, save, settings } from './settings.ts'
 import { onSkins } from './skins.ts'
 
-const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+const COUNTS: (number | string)[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '5S', '7S']
 
 function row(label: string, control: HTMLElement, value?: HTMLElement): HTMLElement {
   const line = el('div', 'option')
@@ -36,7 +36,7 @@ function slider(min: number, max: number, step: number, start: number, show: (va
 export function startOptions() {
   const root = byId('options')
   const toggle = byId('settings-toggle')
-  let count = 4
+  let count: number | string = 4
   let waiting = -1
 
   const volume = slider(0, 100, 1, Math.round(settings.volume * 100), (value) => `${value}%`, (value) => {
@@ -90,7 +90,7 @@ export function startOptions() {
   picker.append(fewer, countLabel, more, reset)
 
   function paintKeys() {
-    countLabel.textContent = `${count}K`
+    countLabel.textContent = typeof count === 'string' ? `${count[0]}K + scratch` : `${count}K`
     const binding = bindingFor(count) ?? []
     slots.replaceChildren(
       ...binding.map((code, lane) => {

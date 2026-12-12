@@ -11,6 +11,8 @@ export interface Note {
   kind?: 'mine' | 'roll' | 'lift' | 'fake'
   row?: number
   endRow?: number
+  sound?: number
+  damage?: number
 }
 
 export interface TimingPiece {
@@ -40,7 +42,7 @@ export interface ScrollPoint {
 }
 
 export interface Chart {
-  format: 'osu' | 'sm'
+  format: 'osu' | 'sm' | 'bms'
   title: string
   artist: string
   creator: string
@@ -63,6 +65,21 @@ export interface Chart {
   hash?: string
   level?: number
   timing?: TimingPiece[]
+  scratch?: boolean
+  bars?: number[]
+  sounds?: string[]
+  bgm?: { time: number; sound: number }[]
+  bga?: { time: number; layer: number; file: string }[]
+  rank?: number
+  total?: number
+}
+
+export function layoutId(chart: Chart): string {
+  return chart.scratch ? `${chart.keys - 1}S` : String(chart.keys)
+}
+
+export function keyName(chart: Chart): string {
+  return `${chart.keys - (chart.scratch ? 1 : 0)}K`
 }
 
 export interface ChartSet {

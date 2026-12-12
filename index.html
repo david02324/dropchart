@@ -6,7 +6,7 @@
     <title>Dropchart — play rhythm game charts in your browser</title>
     <meta
       name="description"
-      content="A web rhythm game chart player. Drop a chart file and play it in your browser with a keyboard: no install, no sign-up, and your files never leave your device. Supports osu!mania .osz and .osu charts and skins, and StepMania .sm and .ssc simfiles."
+      content="A web rhythm game chart player. Drop a chart file and play it in your browser with a keyboard: no install, no sign-up, and your files never leave your device. Supports osu!mania .osz and .osu charts and skins, StepMania .sm and .ssc simfiles, and BMS .bms, .bme and .bml charts."
     />
     <link rel="canonical" href="https://dropchart.duckdns.org/" />
     <meta name="robots" content="index, follow" />
@@ -60,7 +60,7 @@
       </div>
       <p class="lede">Dropchart is played with a keyboard. Open this page on a computer.</p>
     </section>
-    <input id="file" type="file" accept=".osz,.osu,.zip,.osk,.sm,.ssc,.ogg,.mp3,.wav,.png,.jpg,.jpeg" multiple hidden />
+    <input id="file" type="file" accept=".osz,.osu,.zip,.osk,.sm,.ssc,.bms,.bme,.bml,.ogg,.mp3,.wav,.flac,.png,.jpg,.jpeg,.bmp,.mp4,.webm,.mpg" multiple hidden />
 
     <section id="select" class="select">
       <div id="stage" class="stage">
@@ -84,7 +84,7 @@
           <h2>No charts yet</h2>
           <p class="lede">Drop chart files anywhere on this page. They stay on your device.</p>
           <label class="pick" for="file"><span>Select files</span></label>
-          <p class="formats">Supported now: .osz / .osu (osu!mania), .sm / .ssc (StepMania)</p>
+          <p class="formats">Supported now: .osz / .osu (osu!mania), .sm / .ssc (StepMania), .bms / .bme / .bml (BMS)</p>
         </div>
         <ul id="wheel" class="wheel"></ul>
         <div id="options" class="options"></div>
@@ -118,6 +118,7 @@ Skins stay on this device.</p>
           <label class="pick" for="file"><span>Select files</span></label>
           <p class="meta adder-notes">Supported now: .osz / .osu (osu!mania), .osk skins
 .sm / .ssc (StepMania): drop the song folder, a pack folder or a zip
+.bms / .bme / .bml (BMS, 5 and 7 keys): drop the song folder or a zip
 Files stay on this device. Nothing is uploaded.
 Added charts stay in this browser until removed.</p>
           <p class="status" role="status"></p>

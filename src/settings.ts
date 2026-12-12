@@ -36,7 +36,7 @@ export function save() {
   }
 }
 
-export function bindingFor(keys: number): string[] | undefined {
+export function bindingFor(keys: number | string): string[] | undefined {
   const custom = settings.keys[keys]
   const base = layoutFor(keys)
   return custom && base && custom.length === base.length ? custom : base

@@ -8,6 +8,7 @@ export interface Bar {
 
 export function barLines(chart: Chart): Bar[] {
   const bars: Bar[] = []
+  if (chart.bars) return chart.bars.map((time) => ({ time, major: false }))
   if (chart.notes.length === 0) return bars
   const points = chart.scroll.filter((point) => point.meter !== undefined)
   if (points.length === 0) return bars

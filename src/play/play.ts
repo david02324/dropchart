@@ -1,11 +1,13 @@
-import type { Chart, ChartSet } from '../chart.ts'
-import { byId } from '../dom.ts'
+import { layoutId, type Chart, type ChartSet } from '../chart.ts'
+import { byId, say } from '../dom.ts'
 import type { Ruleset, Session } from '../rules/ruleset.ts'
 import { keyLabel } from './keys.ts'
 import { bindingFor, settings } from '../settings.ts'
 import { barLines } from './bars.ts'
 import { scroller } from './scroll.ts'
 import { openVideo, type Backdrop } from './video.ts'
+import { openBga, type Bga } from './bga.ts'
+import { loadKit, type Kit } from './keysounds.ts'
 import { activeSkin, prepare, type Frames, type StageLook } from '../skin.ts'
 
 const LEAD = 1500
@@ -61,7 +63,7 @@ function autoEvents(chart: Chart): AutoEvent[] {
       continue
     }
     events.push({ time: note.time, lane: note.lane, down: true })
-    events.push({ time: note.end ?? note.time + (chart.format === 'sm' ? 30 : 60), lane: note.lane, down: false })
+    events.push({ time: note.end ?? note.time + (chart.format === 'osu' ? 60 : 30), lane: note.lane, down: false })
   }
   return events.sort((a, b) => a.time - b.time || Number(a.down) - Number(b.down))
 }
@@ -74,20 +76,27 @@ export async function play(
   video: boolean,
   retries: number,
 ): Promise<Session | 'retry' | null> {
-  const layout = bindingFor(chart.keys)
+  const layout = bindingFor(layoutId(chart))
   const TIME_RANGE = TIME_RANGE_BASE / settings.speed
   if (!layout) throw new Error(`No key layout for ${chart.keys}K yet`)
+  const keyed = chart.format === 'bms'
   const bytes = set.files.get(chart.audioFile.replace(/\\/g, '/').toLowerCase())
-  if (!bytes) throw new Error(`Audio file not found: ${chart.audioFile}`)
+  if (!bytes && !keyed) throw new Error(`Audio file not found: ${chart.audioFile}`)
 
   const audio = new AudioContext()
   let buffer: AudioBuffer
+  let kit: Kit | undefined
   try {
-    buffer = await audio.decodeAudioData(bytes.slice().buffer)
+    if (keyed) {
+      kit = await loadKit(audio, set, chart, (done, all) => say(`Loading sounds ${Math.floor((done / all) * 100)}%`))
+      say('')
+      buffer = kit.track
+    } else buffer = await audio.decodeAudioData(bytes!.slice().buffer)
   } catch {
     void audio.close()
-    throw new Error(`Could not decode ${chart.audioFile}`)
+    throw new Error(keyed ? 'Could not load the key sounds' : `Could not decode ${chart.audioFile}`)
   }
+  const endAt = kit ? kit.end : chart.duration
   await audio.resume()
   const skin = await activeSkin()
   const look = skin ? await prepare(skin, chart.keys).catch(() => undefined) : undefined
@@ -99,6 +108,12 @@ export async function play(
     const opened = await openVideo(chart.videoFile!, videoBytes)
     if (typeof opened === 'string') notice = `VIDEO OFF: ${opened.toUpperCase()}`
     else backdrop = opened
+  }
+  let bga: Bga | undefined
+  if (video && chart.bga?.length) {
+    const opened = await openBga(set, chart)
+    notice = opened.notice
+    backdrop = bga = opened.backdrop
   }
 
   const screen = byId('play')
@@ -198,7 +213,15 @@ export async function play(
       }),
     )
   }
+  if (kit) {
+    for (const [name, voice] of kit.voices) voices.set(name, voice)
+    for (const note of chart.notes) {
+      noteSounds[note.lane]?.push(note.sound === undefined ? [] : [`bms:${note.sound}`])
+      noteVolumes[note.lane]?.push(1)
+    }
+  }
   const soundFrom = layout.map(() => 0)
+  const ringing = new Map<string, AudioBufferSourceNode>()
 
   function sound(lane: number) {
     if (voices.size === 0) return
@@ -216,6 +239,9 @@ export async function play(
       node.buffer = voice
       node.connect(level)
       node.start()
+      if (!keyed) continue
+      ringing.get(name)?.stop()
+      ringing.set(name, node)
     }
   }
   const startAt = audio.currentTime + LEAD / 1000
@@ -301,12 +327,13 @@ export async function play(
       drawSkinned(look, time)
       return
     }
-    const special = chart.keys % 2 === 1 ? chart.keys >> 1 : -1
-    const units = COLUMN * (chart.keys + (special < 0 ? 0 : 1))
+    const special = chart.scratch ? 0 : chart.keys % 2 === 1 ? chart.keys >> 1 : -1
+    const wide = chart.scratch ? 1.5 : 2
+    const units = COLUMN * (chart.keys + (special < 0 ? 0 : wide - 1))
     const scale = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT, (width * 0.9) / units)
     const fieldWidth = units * scale
     const left = Math.round((width - fieldWidth) / 2)
-    const widths = layout!.map((_, lane) => COLUMN * scale * (lane === special ? 2 : 1))
+    const widths = layout!.map((_, lane) => COLUMN * scale * (lane === special ? wide : 1))
     const starts = widths.map((_, lane) => left + widths.slice(0, lane).reduce((sum, value) => sum + value, 0))
     const hitY = Math.round(height - Math.max(70, (height * settings.line) / 100))
     const here = position(time)
@@ -765,7 +792,7 @@ export async function play(
   }
 
   function hud(time: number) {
-    const score = String(session.score).padStart(7, '0')
+    const score = String(session.score).padStart(ruleset.maxScore > 0 ? 7 : 4, '0')
     const lines = [`${chart.title} / ${chart.version}`.toUpperCase(), auto ? 'AUTOPLAY  ESC QUIT' : 'ESC PAUSE']
     if (fps > 0) lines.push(`${fps} FPS`)
     if (notice) lines.push(notice)
@@ -797,9 +824,10 @@ export async function play(
     ctx.fillRect(32, 24, GAUGE, 6)
     ctx.fillStyle = ink
     ctx.fillRect(32, 24, GAUGE * Math.min(1, Math.max(0, shownHealth)), 6)
+    if (session.border !== undefined) ctx.fillRect(32 + GAUGE * session.border, 20, 1, 14)
 
     ctx.fillStyle = ink
-    ctx.fillRect(0, 0, width * Math.min(1, Math.max(0, time / (chart.duration + OUTRO))), 2)
+    ctx.fillRect(0, 0, width * Math.min(1, Math.max(0, time / (endAt + OUTRO))), 2)
   }
 
   return new Promise((resolve) => {
@@ -1061,6 +1089,7 @@ export async function play(
       session.advance(time)
       for (const judged of session.drain()) {
         if (judged.flash ?? judged.tier !== 'miss') flashAt[judged.lane] = time
+        if (judged.tier === 'pr') bga?.miss(time)
         if (judged.quiet) continue
         judgeText = labels.get(judged.tier) ?? judged.tier
         judgeTier = judged.tier
@@ -1072,7 +1101,7 @@ export async function play(
       }
       if (session.failed && !auto) fail(now)
       draw(time)
-      if (time > chart.duration + OUTRO) finish(session)
+      if (time > endAt + OUTRO) finish(session)
       else frame = requestAnimationFrame(tick)
     }
 
