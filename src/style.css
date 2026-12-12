@@ -330,6 +330,11 @@ body.library.starting .select-foot {
   transition-delay: 0ms;
 }
 
+body.library.returning .stage .info {
+  opacity: 0;
+  transition: none;
+}
+
 body.library.leaving .stage .info,
 body.library.leaving .stage .wheel,
 body.library.leaving .select-top,
@@ -923,6 +928,15 @@ html.skinned #play.on:not(.halt) * {
   margin: 0;
 }
 
+.orb.arc {
+  top: calc((100vh - var(--ad)) / 2);
+  left: calc(-22 * var(--u));
+  width: calc(140 * var(--u));
+  height: calc(140 * var(--u));
+  margin: calc(-70 * var(--u)) 0 0 calc(-70 * var(--u));
+  pointer-events: none;
+}
+
 .orb.corner.dark {
   border-color: #f5f5f5;
   background: #000;
@@ -946,8 +960,38 @@ html.skinned #play.on:not(.halt) * {
 
 .orb[data-show='intro'] .orb-intro,
 .orb[data-show='menu'] .orb-menu,
-.orb[data-show='glyph'] .orb-glyph {
+.orb[data-show='glyph'] .orb-glyph,
+.orb[data-show='result'] .orb-result {
   opacity: 1;
+}
+
+.orb[data-show='result'] .orb-result {
+  transition-delay: 360ms;
+}
+
+.orb-result {
+  left: calc(97 * var(--u));
+  width: calc(40 * var(--u));
+  height: auto;
+  transform: translateY(-50%);
+}
+
+.orb-result h2 {
+  display: -webkit-box;
+  margin: calc(5 * var(--u)) 0 0;
+  overflow: hidden;
+  font-size: clamp(22px, calc(4.4 * var(--u)), 44px);
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.orb-result p {
+  margin: calc(1.6 * var(--u)) 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .orb[data-show='menu'] .orb-menu {
@@ -1130,28 +1174,20 @@ html.skinned #play.on:not(.halt) * {
 .result {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8vw;
-  padding: 40px;
+  padding: 0 40px var(--ad) calc(58 * var(--u));
 }
 
 .result-rank {
-  font-size: clamp(120px, 28vh, 280px);
+  font-size: calc(30 * var(--u));
   line-height: 0.8;
   letter-spacing: -0.06em;
   font-weight: 800;
 }
 
 .result-body {
+  width: 100%;
   min-width: 320px;
   max-width: 480px;
-}
-
-.result-body h2 {
-  margin: 0 0 6px;
-  font-size: 28px;
-  letter-spacing: -0.03em;
-  font-weight: 800;
 }
 
 .result-body p {
@@ -1159,11 +1195,15 @@ html.skinned #play.on:not(.halt) * {
 }
 
 .result-score {
-  padding: 28px 0 20px;
+  padding: 0 0 20px;
   font-size: 56px;
   letter-spacing: -0.04em;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+#result-best {
+  padding-bottom: 14px;
 }
 
 .result-lines,

@@ -1097,7 +1097,7 @@ export async function play(
       menu.inert = true
       screen.classList.remove('halt')
       if (result === 'retry') toCentre('intro')
-      else dismiss(hold)
+      else if (result === null) dismiss(hold)
       window.removeEventListener('resize', resize)
       gain.gain.setTargetAtTime(0, audio.currentTime, FADE / 4000)
       window.setTimeout(() => void audio.close(), FADE)

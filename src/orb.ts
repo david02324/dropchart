@@ -3,6 +3,7 @@ import { byId } from './dom.ts'
 const TRAVEL = 600
 const INTRO = 1800
 const SETTLE = 200
+const RETURN = 240
 
 const orb = byId('orb')
 let shown: Promise<void> = Promise.resolve()
@@ -34,7 +35,7 @@ export function introduce(card: Card) {
   byId('orb-jacket').classList.toggle('empty', !card.art)
   if (card.art) byId<HTMLImageElement>('orb-art').src = card.art
   else byId('orb-art').removeAttribute('src')
-  snap(() => orb.classList.remove('on', 'corner', 'dark'))
+  snap(() => orb.classList.remove('on', 'corner', 'dark', 'arc'))
   orb.dataset.show = ''
   document.body.classList.add('starting')
   shown = new Promise((done) => {
@@ -51,6 +52,7 @@ export function introduced(): Promise<void> {
 }
 
 export function toCorner(dark: boolean) {
+  orb.classList.remove('arc')
   orb.classList.add('on', 'corner')
   orb.classList.toggle('dark', dark)
   orb.dataset.show = 'glyph'
@@ -58,8 +60,23 @@ export function toCorner(dark: boolean) {
 }
 
 export function toCentre(show: 'menu' | 'intro') {
-  orb.classList.remove('corner', 'dark')
+  orb.classList.remove('corner', 'dark', 'arc')
   orb.dataset.show = show
+}
+
+export function toArc() {
+  orb.classList.remove('corner', 'dark')
+  orb.classList.add('on', 'arc')
+  orb.dataset.show = 'result'
+}
+
+export function fromArc() {
+  document.body.classList.add('returning')
+  orb.dataset.show = ''
+  window.setTimeout(() => {
+    snap(() => orb.classList.remove('on', 'arc'))
+    document.body.classList.remove('returning')
+  }, RETURN)
 }
 
 export function moveCorner(x: number, y: number) {

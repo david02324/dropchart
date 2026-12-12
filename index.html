@@ -162,6 +162,19 @@ Added charts stay in this browser until removed.</p>
       <div id="veil" class="veil"></div>
     </section>
 
+    <section id="result" class="screen result">
+      <div class="result-body">
+        <p id="result-score" class="result-score"></p>
+        <p id="result-best" class="meta"></p>
+        <dl class="result-lines">
+          <div><dt class="meta">Accuracy</dt><dd id="result-accuracy"></dd></div>
+          <div><dt class="meta">Max combo</dt><dd id="result-combo"></dd></div>
+        </dl>
+        <ul id="result-counts" class="counts"></ul>
+        <p class="meta">Enter back</p>
+      </div>
+    </section>
+
     <div id="orb" class="orb" data-show="">
       <div class="orb-layer orb-intro">
         <div id="orb-jacket" class="orb-jacket"><img id="orb-art" alt="" /></div>
@@ -180,24 +193,13 @@ Added charts stay in this browser until removed.</p>
         </div>
         <p id="pause-info" class="meta"></p>
       </div>
-      <div id="orb-pause" class="orb-layer orb-glyph" role="button" aria-label="Pause"><span></span><span></span></div>
-    </div>
-
-    <section id="result" class="screen result">
-      <div class="result-rank" id="result-rank"></div>
-      <div class="result-body">
+      <div class="orb-layer orb-result">
+        <div class="result-rank" id="result-rank"></div>
         <h2 id="result-title"></h2>
         <p id="result-chart" class="meta"></p>
-        <p id="result-score" class="result-score"></p>
-        <p id="result-best" class="meta"></p>
-        <dl class="result-lines">
-          <div><dt class="meta">Accuracy</dt><dd id="result-accuracy"></dd></div>
-          <div><dt class="meta">Max combo</dt><dd id="result-combo"></dd></div>
-        </dl>
-        <ul id="result-counts" class="counts"></ul>
-        <p class="meta">Enter back</p>
       </div>
-    </section>
+      <div id="orb-pause" class="orb-layer orb-glyph" role="button" aria-label="Pause"><span></span><span></span></div>
+    </div>
 
     <div id="overlay" class="overlay" aria-hidden="true"><span>Drop to import</span></div>
 
