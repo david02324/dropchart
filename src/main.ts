@@ -1,6 +1,7 @@
 import { byId, say } from './dom.ts'
 import { collect, importBytes } from './import.ts'
 import { known, storeFile, storedFile, storedIds } from './library.ts'
+import { keepOffline, startInstall } from './install.ts'
 import { onPreview } from './preview.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
@@ -179,6 +180,7 @@ async function start() {
   if (first !== undefined) hush()
   await loadScores()
   await loadBundled()
+  keepOffline()
   if (first !== undefined) await restore(first)
   resume()
   if (document.querySelectorAll('#wheel .song').length === 0) ready()
@@ -186,6 +188,7 @@ async function start() {
 }
 
 void start()
+startInstall()
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
   void import('./demo.ts').then(async ({ demoSets }) => {

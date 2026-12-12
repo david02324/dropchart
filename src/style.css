@@ -533,6 +533,14 @@ body.library.adding .select-foot {
   margin-top: calc(2 * var(--u));
 }
 
+.install {
+  transition: opacity 320ms ease;
+}
+
+.install.gone {
+  display: none;
+}
+
 .remove.gone {
   opacity: 0;
   pointer-events: none;
