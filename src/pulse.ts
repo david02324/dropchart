@@ -76,7 +76,7 @@ export function startPulse() {
             angle: (Math.random() * 2 - 1) * SPREAD,
             distance: 0.6 + Math.random() * 1.2,
             speed: 5 + Math.random() * 9,
-            size: 0.5 + Math.random() * 1.1,
+            size: 0.3 + Math.random() * 0.45,
             turn: Math.random() * Math.PI,
             spin: (Math.random() * 2 - 1) * 1.6,
             born: now,
@@ -94,7 +94,6 @@ export function startPulse() {
     dirty = sparks.length > 0
     const centreX = -22 * unit
     const centreY = 50 * unit
-    ctx.lineWidth = 1
     for (let at = sparks.length - 1; at >= 0; at--) {
       const spark = sparks[at]
       const age = (now - spark.born) / LIFE
@@ -105,11 +104,11 @@ export function startPulse() {
       const travelled = spark.speed * (1 - Math.pow(1 - age, 2)) * (LIFE / 1000) * 0.6
       const reach = (70 + spark.distance + travelled) * unit
       const side = spark.size * unit
-      ctx.strokeStyle = `rgba(${INK}, ${(1 - age) * Math.min(1, age * 8)})`
+      ctx.fillStyle = `rgba(${INK}, ${(1 - age) * Math.min(1, age * 8)})`
       ctx.save()
       ctx.translate(centreX + Math.cos(spark.angle) * reach, centreY + Math.sin(spark.angle) * reach)
       ctx.rotate(spark.turn + spark.spin * age)
-      ctx.strokeRect(-side / 2, -side / 2, side, side)
+      ctx.fillRect(-side / 2, -side / 2, side, side)
       ctx.restore()
     }
   }
