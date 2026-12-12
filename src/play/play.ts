@@ -17,6 +17,10 @@ const STAGE_HEIGHT = 768
 const COLUMN = 60
 const JUDGE_FADE = 500
 const FLASH = 240
+const PAUSE_COOLDOWN = 1000
+const RESUME_DELAY = 200
+const RESUME_COUNTDOWN = 2000
+const RESUME_COUNT = 3
 const INK = '#111'
 const STAGE = '#000'
 const STAGE_INK = '#f5f5f5'
@@ -49,7 +53,8 @@ export async function play(
   ruleset: Ruleset,
   auto: boolean,
   video: boolean,
-): Promise<Session | null> {
+  retries: number,
+): Promise<Session | 'retry' | null> {
   const layout = bindingFor(chart.keys)
   const TIME_RANGE = TIME_RANGE_BASE / settings.speed
   if (!layout) throw new Error(`No key layout for ${chart.keys}K yet`)
@@ -196,7 +201,10 @@ export async function play(
   let clock = -LEAD
   let clockAt = performance.now()
 
+  let halted = false
+
   function songTime(now: number): number {
+    if (halted) return clock
     const raw = (audio.currentTime - startAt) * 1000 - latency - settings.offset
     const guess = clock + (now - clockAt)
     clock = Math.abs(raw - guess) > 12 ? raw : guess + (raw - guess) * 0.05
@@ -232,7 +240,7 @@ export async function play(
     const here = position(time)
     const yOf = (at: number) => hitY - ((position(at) - here) / TIME_RANGE) * hitY
 
-    backdrop?.draw(backCtx, width, height, time - (chart.videoOffset ?? 0))
+    backdrop?.draw(backCtx, width, height, time - (chart.videoOffset ?? 0), halted)
     ctx.clearRect(0, 0, width, height)
     ctx.fillStyle = PAPER
     ctx.fillRect(left, 0, fieldWidth, height)
@@ -361,7 +369,7 @@ export async function play(
     const noteHeight = (image: ImageBitmap) => (image.height / image.width) * look.noteHeightWidth * scale
     const natural = (frames: Frames, image: ImageBitmap) => image.height * frames.scale * scale
 
-    backdrop?.draw(backCtx, width, height, time - (chart.videoOffset ?? 0))
+    backdrop?.draw(backCtx, width, height, time - (chart.videoOffset ?? 0), halted)
     ctx.clearRect(0, 0, width, height)
     ctx.fillStyle = backdrop ? 'rgba(0, 0, 0, 0.7)' : STAGE
     ctx.fillRect(0, 0, width, height)
@@ -594,9 +602,34 @@ export async function play(
     hud(time)
   }
 
+  function countdown(progress: number, count: number) {
+    const x = width / 2
+    const y = height / 2
+    ctx.globalAlpha = 0.2 + (0.8 * count) / RESUME_COUNT
+    ctx.fillStyle = PAPER
+    ctx.beginPath()
+    ctx.arc(x, y, 100, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = INK
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.lineWidth = 7
+    ctx.beginPath()
+    ctx.arc(x, y, 75, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, Math.max(0, progress)))
+    ctx.stroke()
+    if (progress >= 0) {
+      ctx.fillStyle = INK
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.font = `300 70px ${SANS}`
+      ctx.fillText(String(Math.max(1, count)), x, y + 4)
+    }
+    ctx.globalAlpha = 1
+  }
+
   function hud(time: number) {
     const score = String(session.score).padStart(7, '0')
-    const lines = [`${chart.title} / ${chart.version}`.toUpperCase(), auto ? 'AUTOPLAY  ESC QUIT' : 'ESC QUIT']
+    const lines = [`${chart.title} / ${chart.version}`.toUpperCase(), auto ? 'AUTOPLAY  ESC QUIT' : 'ESC PAUSE']
     if (notice) lines.push(notice)
     ctx.textBaseline = 'alphabetic'
     const ink = look ? STAGE_INK : INK
@@ -628,22 +661,111 @@ export async function play(
   return new Promise((resolve) => {
     let frame = 0
     let over = false
+    let phase: 'play' | 'paused' | 'resuming' = 'play'
+    let pausedAt: number | undefined
+    let resumeFrom = 0
+    let unfocused = false
+    let chosen = 0
+    const firstNote = chart.notes[0]?.time ?? 0
+    const menu = byId('pause')
+    const items = [...menu.querySelectorAll<HTMLButtonElement>('.pause-item')]
+    const info = byId('pause-info')
 
     function eventTime(event: KeyboardEvent): number {
       const now = performance.now()
       return songTime(now) - (now - event.timeStamp)
     }
 
+    function resting(time: number): boolean {
+      if (time < firstNote || time > chart.duration) return true
+      return (chart.breaks ?? []).some((rest) => time >= rest.start && time <= rest.end)
+    }
+
+    function choose(at: number) {
+      chosen = (at + items.length) % items.length
+      items.forEach((item, index) => item.classList.toggle('on', index === chosen))
+    }
+
+    function showMenu(on: boolean) {
+      menu.classList.toggle('on', on)
+      menu.inert = !on
+      screen.classList.toggle('halt', on)
+    }
+
+    function pause(): boolean {
+      if (over || auto || phase === 'paused') return false
+      const time = songTime(performance.now())
+      if (phase === 'play' && !resting(time) && pausedAt !== undefined && time < pausedAt + PAUSE_COOLDOWN) return false
+      drop()
+      clock = time
+      halted = true
+      phase = 'paused'
+      pausedAt = time
+      void audio.suspend()
+      const progress = Math.round(Math.min(1, Math.max(0, (time - firstNote) / Math.max(1, chart.duration - firstNote))) * 100)
+      info.textContent = `Retries ${retries} / Song progress ${progress}%`
+      choose(0)
+      showMenu(true)
+      return true
+    }
+
+    function carryOn() {
+      void audio.resume().then(() => {
+        if (over || phase !== 'resuming') return
+        clockAt = performance.now()
+        halted = false
+        phase = 'play'
+        if (unfocused) pause()
+      })
+    }
+
+    function resume() {
+      if (phase !== 'paused') return
+      phase = 'resuming'
+      showMenu(false)
+      resumeFrom = performance.now() + RESUME_DELAY
+      if (resting(clock)) {
+        resumeFrom = -Infinity
+        carryOn()
+      }
+    }
+
+    function act(name: string | undefined) {
+      if (name === 'continue') resume()
+      else if (name === 'retry') finish('retry')
+      else if (name === 'quit') finish(null)
+    }
+
+    function click(event: MouseEvent) {
+      const item = (event.target as HTMLElement).closest<HTMLButtonElement>('.pause-item')
+      if (item && phase === 'paused') act(item.dataset.act)
+    }
+
+    function hover(event: MouseEvent) {
+      const at = items.indexOf((event.target as HTMLElement).closest<HTMLButtonElement>('.pause-item')!)
+      if (at >= 0) choose(at)
+    }
+
     function down(event: KeyboardEvent) {
       if (event.code === 'Escape') {
         event.preventDefault()
-        finish(null)
+        if (auto) finish(null)
+        else if (phase === 'paused') {
+          if (!event.repeat) resume()
+        } else if (!event.repeat) pause()
+        return
+      }
+      if (phase === 'paused') {
+        if (event.code === 'ArrowUp' || event.code === 'ArrowDown') choose(chosen + (event.code === 'ArrowUp' ? -1 : 1))
+        else if (event.code === 'Enter' || event.code === 'NumpadEnter') act(items[chosen].dataset.act)
+        else return
+        event.preventDefault()
         return
       }
       const lane = layout!.indexOf(event.code)
       if (lane < 0 || event.metaKey || event.ctrlKey || event.altKey) return
       event.preventDefault()
-      if (event.repeat || auto || held[lane]) return
+      if (event.repeat || auto || held[lane] || phase !== 'play') return
       const time = eventTime(event)
       held[lane] = true
       session.advance(time)
@@ -669,13 +791,33 @@ export async function play(
       })
     }
 
-    function finish(result: Session | null) {
+    function blur() {
+      drop()
+      unfocused = true
+      guard()
+    }
+
+    function focus() {
+      unfocused = false
+    }
+
+    function guard() {
+      if (over || !unfocused || auto) return
+      if (phase === 'paused') return
+      if (phase !== 'play' || resting(songTime(performance.now())) || !pause()) window.setTimeout(guard, 50)
+    }
+
+    function finish(result: Session | 'retry' | null) {
       if (over) return
       over = true
       cancelAnimationFrame(frame)
       window.removeEventListener('keydown', down, true)
       window.removeEventListener('keyup', up, true)
-      window.removeEventListener('blur', drop)
+      window.removeEventListener('blur', blur)
+      window.removeEventListener('focus', focus)
+      menu.removeEventListener('click', click)
+      menu.removeEventListener('mousemove', hover)
+      showMenu(false)
       window.removeEventListener('resize', resize)
       gain.gain.setTargetAtTime(0, audio.currentTime, FADE / 4000)
       window.setTimeout(() => void audio.close(), FADE)
@@ -684,11 +826,27 @@ export async function play(
         backdrop?.close()
         back.classList.remove('on')
       }, FADE)
-      resolve(result)
+      if (result === 'retry') window.setTimeout(() => resolve(result), FADE + 30)
+      else resolve(result)
     }
 
     function tick(now: number) {
       const time = songTime(now)
+      if (halted) {
+        draw(time)
+        if (phase === 'resuming') {
+          const progress = (now - resumeFrom) / RESUME_COUNTDOWN
+          const count = Math.min(RESUME_COUNT, Math.max(0, RESUME_COUNT - Math.floor(Math.max(0, progress) * RESUME_COUNT)))
+          if (resumeFrom > 0) {
+            if (count === 0) {
+              resumeFrom = -Infinity
+              carryOn()
+            } else countdown(progress, count)
+          }
+        }
+        frame = requestAnimationFrame(tick)
+        return
+      }
       while (scriptAt < script.length && script[scriptAt].time <= time) {
         const event = script[scriptAt++]
         held[event.lane] = event.down
@@ -715,7 +873,10 @@ export async function play(
 
     window.addEventListener('keydown', down, true)
     window.addEventListener('keyup', up, true)
-    window.addEventListener('blur', drop)
+    window.addEventListener('blur', blur)
+    window.addEventListener('focus', focus)
+    menu.addEventListener('click', click)
+    menu.addEventListener('mousemove', hover)
     window.addEventListener('resize', resize)
     screen.classList.add('on')
     resize()

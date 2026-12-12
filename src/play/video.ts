@@ -1,5 +1,5 @@
 export interface Backdrop {
-  draw(ctx: CanvasRenderingContext2D, width: number, height: number, time: number): void
+  draw(ctx: CanvasRenderingContext2D, width: number, height: number, time: number, still?: boolean): void
   close(): void
 }
 
@@ -242,9 +242,14 @@ function native(bytes: Uint8Array, type: string): Promise<Backdrop | string> {
       'loadeddata',
       () =>
         resolve({
-          draw(ctx, width, height, time) {
+          draw(ctx, width, height, time, still) {
             const wanted = time / 1000
             if (wanted < 0 || wanted > element.duration) return
+            if (still) {
+              if (!element.paused) element.pause()
+              cover(ctx, element, element.videoWidth, element.videoHeight, width, height)
+              return
+            }
             if (element.paused) void element.play().catch(() => undefined)
             if (Math.abs(element.currentTime - wanted) > DRIFT) element.currentTime = wanted
             cover(ctx, element, element.videoWidth, element.videoHeight, width, height)

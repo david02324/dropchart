@@ -100,6 +100,17 @@ Added charts stay in this browser until removed.</p>
     <section id="play" class="screen">
       <canvas id="backdrop"></canvas>
       <canvas id="field"></canvas>
+      <div id="pause" class="pause" inert>
+        <div class="pause-box">
+          <h2>Paused</h2>
+          <div class="pause-items">
+            <button class="pause-item" type="button" data-act="continue">Continue</button>
+            <button class="pause-item" type="button" data-act="retry">Retry</button>
+            <button class="pause-item" type="button" data-act="quit">Quit</button>
+          </div>
+          <p id="pause-info" class="meta"></p>
+        </div>
+      </div>
     </section>
 
     <section id="result" class="screen result">

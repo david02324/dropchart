@@ -35,6 +35,7 @@ export interface Chart {
   backgroundFile?: string
   videoFile?: string
   videoOffset?: number
+  breaks?: { start: number; end: number }[]
   previewTime?: number
   od: number
   hp: number

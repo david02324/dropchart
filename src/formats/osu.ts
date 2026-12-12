@@ -85,6 +85,18 @@ function readSamples(lines: string[] | undefined, offset: number): SamplePoint[]
   return points.sort((a, b) => a.time - b.time)
 }
 
+function readBreaks(lines: string[] | undefined, offset: number): { start: number; end: number }[] {
+  const breaks: { start: number; end: number }[] = []
+  for (const line of lines ?? []) {
+    const match = /^(?:2|Break),(-?[\d.]+),(-?[\d.]+)/.exec(line)
+    if (!match) continue
+    const start = Number(match[1]) + offset
+    const end = Number(match[2]) + offset
+    if (end > start) breaks.push({ start, end })
+  }
+  return breaks
+}
+
 function readNumber(pairs: Map<string, string>, key: string, fallback: number): number {
   const value = Number(pairs.get(key))
   return Number.isFinite(value) ? value : fallback
@@ -148,6 +160,7 @@ export function parseOsu(text: string): Chart | null {
     backgroundFile: readBackground(sections.get('Events')),
     videoFile: video?.file,
     videoOffset: video ? video.offset + offset : undefined,
+    breaks: readBreaks(sections.get('Events'), offset),
     previewTime: Number.isFinite(preview) && preview >= 0 ? preview : undefined,
     od: clamp(readNumber(difficulty, 'OverallDifficulty', 5), 0, 10),
     hp: clamp(readNumber(difficulty, 'HPDrainRate', 5), 0, 10),

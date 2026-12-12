@@ -209,7 +209,10 @@ async function begin() {
     save()
   }
   try {
-    const session = await play(entry.set, chart, rules, AUTO, settings.video)
+    let retries = 0
+    let outcome = await play(entry.set, chart, rules, AUTO, settings.video, retries)
+    while (outcome === 'retry') outcome = await play(entry.set, chart, rules, AUTO, settings.video, ++retries)
+    const session = outcome
     if (session) {
       const before = best(chart.hash)
       if (chart.hash && !AUTO) {

@@ -757,10 +757,72 @@ html.skinned * {
   cursor: var(--cursor) !important;
 }
 
-#play.on,
-html.skinned #play.on,
-html.skinned #play.on * {
+#play.on:not(.halt),
+html.skinned #play.on:not(.halt),
+html.skinned #play.on:not(.halt) * {
   cursor: none !important;
+}
+
+.pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(245, 245, 245, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade);
+}
+
+.pause.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pause-box {
+  width: 360px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.pause-box h2 {
+  margin: 0 0 24px;
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+
+.pause-items {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.pause-item {
+  padding: 14px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--fade),
+    color var(--fade);
+}
+
+.pause-item.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pause-box p {
+  margin: 20px 0 0;
 }
 
 #field,
