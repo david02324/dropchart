@@ -11,6 +11,17 @@ function extract(data: Uint8Array): Promise<Unzipped> {
   })
 }
 
+function digest(bytes: Uint8Array): string {
+  let a = 0x811c9dc5
+  let b = 0x01000193
+  for (const byte of bytes) {
+    a = Math.imul(a ^ byte, 0x01000193)
+    b = Math.imul(b + byte, 0x85ebca6b) ^ (b >>> 13)
+  }
+  const hex = (value: number) => (value >>> 0).toString(16).padStart(8, '0')
+  return `${hex(a)}${hex(b)}${bytes.length.toString(16)}`
+}
+
 export function collect(source: string, entries: Iterable<[string, Uint8Array]>): ChartSet {
   const decoder = new TextDecoder('utf-8')
   const files = new Map<string, Uint8Array>()
@@ -19,7 +30,10 @@ export function collect(source: string, entries: Iterable<[string, Uint8Array]>)
   for (const [name, bytes] of entries) {
     if (OSU.test(name)) {
       const chart = parseOsu(decoder.decode(bytes))
-      if (chart) charts.push(chart)
+      if (chart) {
+        chart.hash = digest(bytes)
+        charts.push(chart)
+      }
       else skipped++
     } else {
       files.set(name.toLowerCase(), bytes)

@@ -3,6 +3,7 @@ import { collect, importBytes } from './import.ts'
 import { known, storeFile, storedFile, storedIds } from './library.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
+import { loadScores } from './scores.ts'
 import { settings } from './settings.ts'
 
 const overlay = byId('overlay')
@@ -133,6 +134,7 @@ async function restore(id: number) {
 async function start() {
   const first = settings.last?.stored
   if (first !== undefined) hush()
+  await loadScores()
   await loadBundled()
   if (first !== undefined) await restore(first)
   resume()

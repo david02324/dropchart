@@ -10,6 +10,7 @@ import { startPulse } from './pulse.ts'
 import { showResult } from './result.ts'
 import { osuMania } from './rules/osu.ts'
 import type { Ruleset } from './rules/ruleset.ts'
+import { best, plays, saveScore } from './scores.ts'
 import { save, settings } from './settings.ts'
 
 const MIME: Record<string, string> = {
@@ -123,11 +124,19 @@ function paint() {
     `${clock(Math.round(length))} / ${tempo(chart)} BPM`,
     `${(chart.stars ?? 0).toFixed(2)} stars / OD ${amount(chart.od)} / HP ${amount(chart.hp)}`,
   ]
+  const top = best(chart.hash)
+  facts.push(
+    top
+      ? `Best ${top.rank} / ${top.score.toLocaleString('en-US')} / ${(top.accuracy * 100).toFixed(2)}% / ${plural(plays(chart.hash), 'play')}`
+      : 'No plays yet',
+  )
   stats.textContent = facts.join('\n')
   diffs.replaceChildren(
     ...entry.set.charts.map((item, at) => {
       const chip = el('li', at === entry.chart ? 'diff on' : 'diff', item.version || 'Untitled')
       chip.append(el('span', '', (item.stars ?? 0).toFixed(2)))
+      const record = best(item.hash)
+      if (record) chip.append(el('span', 'diff-rank', record.rank))
       chip.addEventListener('click', () => pick(at))
       return chip
     }),
@@ -201,7 +210,21 @@ async function begin() {
   }
   try {
     const session = await play(entry.set, chart, rules, AUTO, settings.video)
-    if (session) await showResult(chart, rules, session)
+    if (session) {
+      const before = best(chart.hash)
+      if (chart.hash && !AUTO) {
+        saveScore({
+          chart: chart.hash,
+          score: session.score,
+          accuracy: session.accuracy,
+          maxCombo: session.maxCombo,
+          rank: session.rank,
+          counts: { ...session.counts },
+          at: Date.now(),
+        })
+      }
+      await showResult(chart, rules, session, before?.score)
+    }
   } catch (error) {
     say(error instanceof Error ? error.message : 'Could not start')
   }

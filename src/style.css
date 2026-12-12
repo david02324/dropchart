@@ -499,6 +499,11 @@ body.library.adding .select-foot {
   opacity: 0.6;
 }
 
+.diff .diff-rank {
+  font-weight: 700;
+  opacity: 1;
+}
+
 .remove {
   align-self: flex-start;
   margin-top: calc(2 * var(--u));

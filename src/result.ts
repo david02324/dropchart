@@ -2,12 +2,18 @@ import type { Chart } from './chart.ts'
 import { byId, el } from './dom.ts'
 import type { Ruleset, Session } from './rules/ruleset.ts'
 
-export function showResult(chart: Chart, ruleset: Ruleset, session: Session): Promise<void> {
+export function showResult(chart: Chart, ruleset: Ruleset, session: Session, before?: number): Promise<void> {
   const screen = byId('result')
   byId('result-rank').textContent = session.rank
   byId('result-title').textContent = chart.title
   byId('result-chart').textContent = `${chart.artist} / ${chart.version} / ${ruleset.name} rules`
   byId('result-score').textContent = session.score.toLocaleString('en-US')
+  byId('result-best').textContent =
+    before === undefined
+      ? 'First play'
+      : session.score > before
+        ? `New best / was ${before.toLocaleString('en-US')}`
+        : `Best ${before.toLocaleString('en-US')}`
   byId('result-accuracy').textContent = `${(session.accuracy * 100).toFixed(2)}%`
   byId('result-combo').textContent = `${session.maxCombo}x`
   byId('result-counts').replaceChildren(

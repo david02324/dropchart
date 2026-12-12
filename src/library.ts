@@ -13,9 +13,11 @@ let opening: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, 1)
+    const request = indexedDB.open(NAME, 2)
     request.onupgradeneeded = () => {
-      request.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true })
+      const db = request.result
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true })
+      if (!db.objectStoreNames.contains('scores')) db.createObjectStore('scores', { autoIncrement: true })
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -23,12 +25,16 @@ function open(): Promise<IDBDatabase> {
   return opening
 }
 
-function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+export function run<T>(
+  name: string,
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
   return open().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
-        const transaction = db.transaction(STORE, mode)
-        const request = work(transaction.objectStore(STORE))
+        const transaction = db.transaction(name, mode)
+        const request = work(transaction.objectStore(name))
         transaction.oncomplete = () => resolve(request.result)
         transaction.onerror = () => reject(transaction.error)
         transaction.onabort = () => reject(transaction.error)
@@ -39,7 +45,7 @@ function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRe
 export async function storeFile(name: string, bytes: Uint8Array): Promise<number | undefined> {
   try {
     void navigator.storage?.persist?.()
-    const id = await run('readwrite', (store) => store.add({ name, bytes, added: Date.now() }))
+    const id = await run(STORE, 'readwrite', (store) => store.add({ name, bytes, added: Date.now() }))
     return Number(id)
   } catch {
     return undefined
@@ -48,7 +54,7 @@ export async function storeFile(name: string, bytes: Uint8Array): Promise<number
 
 export async function storedIds(): Promise<number[]> {
   try {
-    return (await run('readonly', (store) => store.getAllKeys())) as number[]
+    return (await run(STORE, 'readonly', (store) => store.getAllKeys())) as number[]
   } catch {
     return []
   }
@@ -56,7 +62,7 @@ export async function storedIds(): Promise<number[]> {
 
 export async function storedFile(id: number): Promise<StoredFile | undefined> {
   try {
-    return (await run('readonly', (store) => store.get(id))) as StoredFile | undefined
+    return (await run(STORE, 'readonly', (store) => store.get(id))) as StoredFile | undefined
   } catch {
     return undefined
   }
@@ -64,7 +70,7 @@ export async function storedFile(id: number): Promise<StoredFile | undefined> {
 
 export async function forgetFile(id: number): Promise<void> {
   try {
-    await run('readwrite', (store) => store.delete(id))
+    await run(STORE, 'readwrite', (store) => store.delete(id))
   } catch {
     return
   }

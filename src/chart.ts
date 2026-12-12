@@ -30,6 +30,7 @@ export interface Chart {
   notes: Note[]
   duration: number
   stars?: number
+  hash?: string
 }
 
 export interface ChartSet {
