@@ -84,7 +84,7 @@ body {
 .title-note {
   position: absolute;
   right: 0;
-  bottom: calc(3 * var(--u));
+  bottom: calc(24px - var(--ad));
   left: 0;
   margin: 0;
   text-align: center;
