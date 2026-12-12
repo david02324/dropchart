@@ -752,6 +752,10 @@ body.library.adding .select-foot {
   pointer-events: auto;
 }
 
+#play.on {
+  cursor: none;
+}
+
 #field,
 #backdrop {
   position: absolute;
