@@ -8,8 +8,8 @@ const LAYOUTS: Record<string, string[]> = {
   7: ['KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL'],
   8: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
   9: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
-  '5S': ['ShiftLeft', 'KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'ControlLeft'],
-  '7S': ['ShiftLeft', 'KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyF', 'KeyV', 'ControlLeft'],
+  '5S': ['ShiftLeft', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyA'],
+  '7S': ['ShiftLeft', 'KeyS', 'KeyD', 'KeyF', 'Space', 'KeyJ', 'KeyK', 'KeyL', 'KeyA'],
   10: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyV', 'KeyN', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'],
 }
 
