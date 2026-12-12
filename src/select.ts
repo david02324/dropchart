@@ -1,6 +1,8 @@
 import type { Chart, ChartSet } from './chart.ts'
 import { byId, el, say } from './dom.ts'
 import { play } from './play/play.ts'
+import { commonBeatLength } from './play/scroll.ts'
+import { preview, stopPreview } from './preview.ts'
 import { showResult } from './result.ts'
 import { osuMania } from './rules/osu.ts'
 import type { Ruleset } from './rules/ruleset.ts'
@@ -48,9 +50,34 @@ let scrolled = 0
 let scrollAt = 0
 let busy = false
 
+function amount(value: number): string {
+  return String(Math.round(value * 10) / 10)
+}
+
+function plural(value: number, unit: string): string {
+  return `${value.toLocaleString('en-US')} ${unit}${value === 1 ? '' : 's'}`
+}
+
+function roundEven(value: number): number {
+  const down = Math.floor(value)
+  if (value - down !== 0.5) return Math.round(value)
+  return down % 2 === 0 ? down : down + 1
+}
+
+function tempo(chart: Chart): string {
+  const lengths = chart.scroll.map((point) => point.beatLength)
+  if (lengths.length === 0) lengths.push(1000)
+  const low = roundEven(60000 / Math.max(...lengths))
+  const high = roundEven(60000 / Math.min(...lengths))
+  if (low === high) return String(low)
+  return `${low}-${high} (mostly ${roundEven(60000 / commonBeatLength(chart))})`
+}
+
 function clock(ms: number): string {
-  const total = Math.round(ms / 1000)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+  const total = Math.floor(ms / 1000)
+  const minutes = String(Math.floor(total / 60) % 60).padStart(2, '0')
+  const seconds = String(total % 60).padStart(2, '0')
+  return total >= 3600 ? `${String(Math.floor(total / 3600)).padStart(2, '0')}:${minutes}:${seconds}` : `${minutes}:${seconds}`
 }
 
 function current(entry: Entry): Chart {
@@ -81,10 +108,20 @@ function paint() {
   title.textContent = chart.title || entry.set.source
   artist.textContent = chart.artist
   creator.textContent = chart.creator ? `Charted by ${chart.creator}` : ''
-  stats.textContent = `${chart.keys}K / ${chart.notes.length.toLocaleString('en-US')} notes / ${clock(chart.duration)}`
+  if (!busy) preview(entry.set, chart)
+  const holds = chart.notes.filter((note) => note.end !== undefined).length
+  const taps = chart.notes.length - holds
+  const length = chart.notes.length ? chart.duration - chart.notes[0].time : 0
+  const facts = [
+    `${chart.keys}K / ${plural(taps, 'note')} / ${plural(holds, 'hold')}`,
+    `${clock(Math.round(length))} / ${tempo(chart)} BPM`,
+    `${(chart.stars ?? 0).toFixed(2)} stars / OD ${amount(chart.od)} / HP ${amount(chart.hp)}`,
+  ]
+  stats.textContent = facts.join('\n')
   diffs.replaceChildren(
     ...entry.set.charts.map((item, at) => {
       const chip = el('li', at === entry.chart ? 'diff on' : 'diff', item.version || 'Untitled')
+      chip.append(el('span', '', (item.stars ?? 0).toFixed(2)))
       chip.addEventListener('click', () => pick(at))
       return chip
     }),
@@ -150,6 +187,7 @@ async function begin() {
   const chart = current(entry)
   const rules = RULES[chart.format]
   say('')
+  stopPreview()
   try {
     const session = await play(entry.set, chart, rules, AUTO, settings.video)
     if (session) await showResult(chart, rules, session)
@@ -157,6 +195,7 @@ async function begin() {
     say(error instanceof Error ? error.message : 'Could not start')
   }
   busy = false
+  refresh(false)
 }
 
 function songRow(set: ChartSet): HTMLElement {
@@ -174,6 +213,8 @@ function songRow(set: ChartSet): HTMLElement {
 }
 
 export function addSet(set: ChartSet) {
+  for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
+  set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
   const entry: Entry = { set, chart: 0, node: songRow(set), art: new Map() }
   entry.node.style.opacity = '0'
   entry.node.addEventListener('click', () => {

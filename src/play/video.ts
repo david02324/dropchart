@@ -70,6 +70,16 @@ function scanAnnexB(data: Uint8Array): { key: boolean; codec?: string; valid: bo
   return { key, codec, valid }
 }
 
+function scanLengthPrefixed(data: Uint8Array): boolean {
+  let at = 0
+  while (at + 5 <= data.length) {
+    const size = ((data[at] << 24) | (data[at + 1] << 16) | (data[at + 2] << 8) | data[at + 3]) >>> 0
+    if ((data[at + 4] & 0x1f) === 5) return true
+    at += 4 + size
+  }
+  return false
+}
+
 function demuxAvi(bytes: Uint8Array): Stream | string {
   if (tag(bytes, 0) !== 'RIFF' || tag(bytes, 8) !== 'AVI ') return 'not an AVI file'
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -79,6 +89,7 @@ function demuxAvi(bytes: Uint8Array): Stream | string {
   let fourcc = ''
   let frameDuration = 1000 / 30
   let codec: string | undefined
+  let description: Uint8Array | undefined
   let unsupported = false
 
   function walk(from: number, to: number) {
@@ -103,13 +114,21 @@ function demuxAvi(bytes: Uint8Array): Stream | string {
         streams++
       } else if (id === 'strf' && streams - 1 === video && !fourcc) {
         fourcc = tag(bytes, body + 16).toUpperCase()
+        if (size > 44 && bytes[body + 40] === 1) {
+          description = bytes.subarray(body + 40, end)
+          codec = `avc1.${hex(description[1])}${hex(description[2])}${hex(description[3])}`
+        }
       } else if (video >= 0 && (id.endsWith('dc') || id.endsWith('db')) && Number(id.slice(0, 2)) === video) {
         if (size > 0 && !unsupported) {
           const data = bytes.subarray(body, end)
-          const info = scanAnnexB(data)
-          if (!info.valid) unsupported = true
-          codec ??= info.codec
-          samples.push({ data, key: info.key })
+          if (description) {
+            samples.push({ data, key: scanLengthPrefixed(data) })
+          } else {
+            const info = scanAnnexB(data)
+            if (!info.valid) unsupported = true
+            codec ??= info.codec
+            samples.push({ data, key: info.key })
+          }
         }
       }
       at = body + size + (size & 1)
@@ -120,7 +139,7 @@ function demuxAvi(bytes: Uint8Array): Stream | string {
   if (video < 0) return 'no video stream'
   if (!['H264', 'X264', 'AVC1', 'DAVC'].includes(fourcc)) return `${fourcc.trim() || 'unknown'} codec`
   if (unsupported || !codec) return 'H.264 stream layout'
-  return { codec, frameDuration, samples }
+  return { codec, description, frameDuration, samples }
 }
 
 function demuxFlv(bytes: Uint8Array): Stream | string {
@@ -245,7 +264,12 @@ function native(bytes: Uint8Array, type: string): Promise<Backdrop | string> {
 
 export async function openVideo(name: string, bytes: Uint8Array): Promise<Backdrop | string> {
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
-  if (NATIVE[extension]) return native(bytes, NATIVE[extension])
-  const stream = extension === 'avi' ? demuxAvi(bytes) : extension === 'flv' ? demuxFlv(bytes) : `.${extension} file`
+  const head = tag(bytes, 0)
+  if (tag(bytes, 4) === 'ftyp') return native(bytes, NATIVE.mp4)
+  if (head === '\x1aE\xdf\xa3') return native(bytes, NATIVE.webm)
+  const avi = head === 'RIFF'
+  const flv = head.startsWith('FLV')
+  if (!avi && !flv && NATIVE[extension]) return native(bytes, NATIVE[extension])
+  const stream = avi ? demuxAvi(bytes) : flv ? demuxFlv(bytes) : `.${extension} file`
   return typeof stream === 'string' ? stream : decoded(stream)
 }

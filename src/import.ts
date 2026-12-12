@@ -25,7 +25,6 @@ function collect(source: string, entries: Iterable<[string, Uint8Array]>): Chart
       files.set(name.toLowerCase(), bytes)
     }
   }
-  charts.sort((a, b) => a.keys - b.keys || a.notes.length - b.notes.length)
   return { id: crypto.randomUUID(), source, charts, skipped, files }
 }
 

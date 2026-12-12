@@ -2,7 +2,7 @@
 
 ## osu! (ppy/osu)
 
-The osu!mania judgement, scoring and scroll rules in `src/rules/osu.ts` and `src/play/scroll.ts` are reimplemented from the osu! source code, which is released under the MIT Licence.
+The osu!mania judgement, scoring, scroll and star rating rules in `src/rules/osu.ts`, `src/rules/osu-stars.ts` and `src/play/scroll.ts` are reimplemented from the osu! source code, which is released under the MIT Licence.
 
 ```
 Copyright (c) 2025 ppy Pty Ltd <contact@ppy.sh>.

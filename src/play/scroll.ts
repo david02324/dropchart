@@ -3,7 +3,7 @@ import type { Chart } from '../chart.ts'
 
 const DEFAULT_BEAT_LENGTH = 1000
 
-function commonBeatLength(chart: Chart): number {
+export function commonBeatLength(chart: Chart): number {
   const points = chart.scroll
   if (points.length === 0) return DEFAULT_BEAT_LENGTH
   const totals = new Map<number, number>()

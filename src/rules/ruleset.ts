@@ -41,5 +41,6 @@ export interface Ruleset {
   name: string
   tiers: Tier[]
   maxScore: number
+  stars(chart: Chart): number
   start(chart: Chart): Session
 }

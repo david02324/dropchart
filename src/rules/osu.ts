@@ -1,4 +1,5 @@
 // Scoring and judgement rules follow osu!lazer's osu!mania ruleset (ppy/osu, MIT Licence, Copyright (c) ppy Pty Ltd).
+import { osuStars } from './osu-stars.ts'
 import type { Chart } from '../chart.ts'
 import type { Judged, ObjectView, Ruleset, Session, Tier } from './ruleset.ts'
 
@@ -250,5 +251,6 @@ export const osuMania: Ruleset = {
   name: 'osu!mania',
   tiers: TIERS,
   maxScore: 1000000,
+  stars: osuStars,
   start,
 }

@@ -261,6 +261,16 @@ main {
     color var(--fade);
 }
 
+.diff span {
+  margin-left: 8px;
+  opacity: 0.6;
+}
+
+.stats {
+  white-space: pre-line;
+  line-height: 1.7;
+}
+
 .diff.on {
   background: var(--ink);
   color: var(--paper);

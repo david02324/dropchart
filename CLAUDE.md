@@ -51,9 +51,11 @@ src/play/scroll.ts   스크롤 위치 계산 (BPM·SV 반영)
 src/play/keys.ts     키 수별 기본 키 배치 (1~10K)
 src/play/video.ts    배경 영상: mp4·webm 은 <video>, avi·flv 안의 H.264 는 WebCodecs 로 디코딩
 src/settings.ts      설정 (localStorage), 지금은 영상 켜기/끄기 하나
+src/preview.ts       곡 선택 화면 미리듣기 (<audio>, 미리듣기 지점부터 반복)
 src/result.ts        결과 화면
 src/rules/ruleset.ts 게임별 규칙 인터페이스 (Ruleset·Session)
 src/rules/osu.ts     osu!mania 규칙 (판정 범위·롱노트·점수·랭크)
+src/rules/osu-stars.ts osu!mania 별점 계산 (lazer 난이도 계산기, 공식 값과 대조 검증)
 src/dom.ts           DOM 헬퍼
 src/import.ts        파일 → ChartSet (압축 풀기, 포맷 분기)
 src/chart.ts         Chart·Note·ScrollPoint·ChartSet 타입 (시간은 ms, lane 은 0부터)
@@ -65,11 +67,14 @@ src/style.css
 
 - `.osz`/`.osu` 를 끌어다 놓으면 마니아 난이도만 골라 곡 선택 화면으로 넘어간다.
 - 곡 선택: 위/아래·휠·클릭으로 곡, 좌/우·칩 클릭으로 난이도. 자켓은 채보의 배경 이미지를 원본 색 그대로.
+- 난이도 칩에 별점을 붙이고 별점 순으로 늘어놓는다. 곡 정보(노트 수·롱노트 수·길이·별점·BPM·OD·HP)는 lazer 곡 선택 화면과 같은 기준으로 적는다: 길이는 첫 노트부터 마지막 노트까지, 변속곡 BPM 은 `최소-최대 (mostly 주된 값)`. 별점은 불러올 때 `Ruleset.stars` 로 계산한다.
 - 곡 선택 화면 하단 122px(`--ad`)는 광고 자리로 비워 둔다. 지금은 아무것도 그리지 않는다.
+- 곡을 고르면 0.3초 뒤 미리듣기가 페이드인된다. 시작 지점은 채보의 `PreviewTime`, 없으면 곡 길이의 40%.
 - Enter(또는 선택된 곡 클릭)로 플레이, 끝나면 결과 화면, Esc 로 중단.
 - 개발 서버에서 `?demo&auto` 는 자동 재생(규칙 검증용).
 - 채보에 영상이 있으면 플레이 화면 필드 양옆에 원본 색 그대로 깐다. 점수·곡 정보 글자 뒤에는 밝은 판을 댄다. 곡 선택 화면 오른쪽 위에서 켜고 끈다.
 - 영상은 브라우저 내장 디코더가 푸는 코덱만 된다(H.264 등). Xvid·DivX·VP6·WMV 는 안 나오고 화면에 사유를 적는다.
+  wasm 디코더는 넣지 않기로 했다(2026-12-12): 영상 있는 랭크 마니아 맵 48개 표본에서 H.264 가 92%, 나머지 8%는 2015~2016년 맵의 MPEG-4.
 - 체력 게이지·실패, 일시정지, 설정(스크롤 속도·오프셋·키 바인딩)은 아직 없다. 스크롤 속도는 lazer 기본값 8 고정.
 - 좁은 화면(모바일) 배치는 없다.
 - 새로 고치면 목록이 사라진다.

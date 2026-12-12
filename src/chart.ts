@@ -27,6 +27,7 @@ export interface Chart {
   scroll: ScrollPoint[]
   notes: Note[]
   duration: number
+  stars?: number
 }
 
 export interface ChartSet {
