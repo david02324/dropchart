@@ -82,6 +82,7 @@ export interface Skin {
   framerate: number
   comboPrefix: string
   comboOverlap: number
+  cursorCentre: boolean
   mania: Map<number, Mania>
   looks: Map<number, Promise<StageLook>>
   bitmaps: Map<string, Promise<{ image: ImageBitmap; scale: number } | undefined>>
@@ -165,6 +166,7 @@ function readIni(text: string, skin: Skin) {
     else if (section === 'General' && key === 'Version') skin.version = value === 'latest' ? 99 : Number(value) || 1
     else if (section === 'General' && key === 'AnimationFramerate') skin.framerate = Number(value) || 0
     else if (section === 'General' && key === 'Name' && value) skin.name = value
+    else if (section === 'General' && key === 'CursorCentre') skin.cursorCentre = value !== '0'
     else if (section === 'Fonts' && key === 'ComboPrefix' && value) skin.comboPrefix = value
     else if (section === 'Fonts' && key === 'ComboOverlap') skin.comboOverlap = Number(value) || 0
   }
@@ -190,6 +192,7 @@ export async function parseSkin(name: string, data: Uint8Array, id: number): Pro
     framerate: 0,
     comboPrefix: 'score',
     comboOverlap: 0,
+    cursorCentre: true,
     mania: new Map(),
     looks: new Map(),
     bitmaps: new Map(),
@@ -405,6 +408,7 @@ export async function addSkin(name: string, data: Uint8Array): Promise<Skin | un
   current = parsed
   settings.skin = parsed.id
   save()
+  void applyCursor()
   return parsed
 }
 
@@ -427,6 +431,7 @@ export async function activeSkin(): Promise<Skin | undefined> {
 export function selectSkin(id: number | undefined) {
   settings.skin = id
   save()
+  void applyCursor()
 }
 
 export function removeSkin(id: number) {
@@ -434,5 +439,52 @@ export function removeSkin(id: number) {
   if (settings.skin === id) settings.skin = undefined
   if (current?.id === id) current = undefined
   save()
+  void applyCursor()
   void run(STORE, 'readwrite', (store) => store.delete(id)).catch(() => undefined)
+}
+
+const CURSOR_MAX = 128
+
+export async function applyCursor() {
+  const root = document.documentElement
+  const wanted = settings.skin
+  const skin = await activeSkin()
+  const found = skin ? await bitmap(skin, 'cursor') : undefined
+  if (settings.skin !== wanted) return
+  root.classList.remove('skinned')
+  if (!skin || !found) return
+  const { image, scale } = found
+  const probe = new OffscreenCanvas(image.width, image.height)
+  const probeCtx = probe.getContext('2d')!
+  probeCtx.drawImage(image, 0, 0)
+  const pixels = probeCtx.getImageData(0, 0, image.width, image.height).data
+  const centre = skin.cursorCentre
+  const cx = centre ? image.width / 2 : 0
+  const cy = centre ? image.height / 2 : 0
+  let reachX = 0
+  let reachY = 0
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      if (pixels[(y * image.width + x) * 4 + 3] < 8) continue
+      reachX = Math.max(reachX, Math.abs(x + 0.5 - cx) + 0.5)
+      reachY = Math.max(reachY, Math.abs(y + 0.5 - cy) + 0.5)
+    }
+  }
+  if (reachX < 1 || reachY < 1) return
+  const left = centre ? cx - reachX : 0
+  const top = centre ? cy - reachY : 0
+  const cropWidth = centre ? reachX * 2 : reachX
+  const cropHeight = centre ? reachY * 2 : reachY
+  const shrink = Math.min(1, CURSOR_MAX / (Math.max(cropWidth, cropHeight) * scale))
+  const width = Math.max(1, Math.round(cropWidth * scale * shrink))
+  const height = Math.max(1, Math.round(cropHeight * scale * shrink))
+  const canvas = document.createElement('canvas')
+  canvas.width = width * 2
+  canvas.height = height * 2
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(image, left, top, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height)
+  const spot = centre ? `${Math.floor(width / 2)} ${Math.floor(height / 2)}` : '0 0'
+  root.style.setProperty('--cursor', `image-set(url(${canvas.toDataURL('image/png')}) 2x) ${spot}, auto`)
+  root.classList.add('skinned')
 }

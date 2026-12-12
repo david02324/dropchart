@@ -7,7 +7,7 @@ import { definePanel, openPanel, showPanel } from './panel.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
 import { loadScores } from './scores.ts'
 import { settings } from './settings.ts'
-import { addSkin } from './skin.ts'
+import { addSkin, applyCursor } from './skin.ts'
 import { showSkins, startSkins } from './skins.ts'
 
 const overlay = byId('overlay')
@@ -218,6 +218,7 @@ if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
 } else {
   void start()
   startInstall()
+  void applyCursor()
 }
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {

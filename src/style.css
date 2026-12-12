@@ -752,8 +752,15 @@ body.library.adding .select-foot {
   pointer-events: auto;
 }
 
-#play.on {
-  cursor: none;
+html.skinned,
+html.skinned * {
+  cursor: var(--cursor) !important;
+}
+
+#play.on,
+html.skinned #play.on,
+html.skinned #play.on * {
+  cursor: none !important;
 }
 
 #field,
