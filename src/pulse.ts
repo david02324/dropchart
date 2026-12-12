@@ -34,6 +34,11 @@ function beatAt(chart: Chart, time: number): { beat: number; kiai: boolean } | u
   return { beat: (time - point.origin) / point.beatLength, kiai: point.kiai && point.time <= time }
 }
 
+function arc(): boolean {
+  const state = document.body.classList
+  return state.contains('library') && !state.contains('settings')
+}
+
 export function startPulse() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const stage = byId('stage')
@@ -73,7 +78,7 @@ export function startPulse() {
       if (stepped && state.level > 0.5) {
         for (let n = 0; n < (found.kiai ? BURST : TRICKLE); n++) {
           sparks.push({
-            angle: (Math.random() * 2 - 1) * SPREAD,
+            angle: (Math.random() * 2 - 1) * (arc() ? SPREAD : Math.PI),
             distance: 0.6 + Math.random() * 1.2,
             speed: 5 + Math.random() * 9,
             size: 0.3 + Math.random() * 0.45,
@@ -92,8 +97,9 @@ export function startPulse() {
     const unit = fit()
     ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight)
     dirty = sparks.length > 0
-    const centreX = -22 * unit
-    const centreY = 50 * unit
+    const radius = disc.offsetWidth / 2
+    const centreX = disc.offsetLeft + radius
+    const centreY = disc.offsetTop + radius
     for (let at = sparks.length - 1; at >= 0; at--) {
       const spark = sparks[at]
       const age = (now - spark.born) / LIFE
@@ -102,7 +108,7 @@ export function startPulse() {
         continue
       }
       const travelled = spark.speed * (1 - Math.pow(1 - age, 2)) * (LIFE / 1000) * 0.6
-      const reach = (70 + spark.distance + travelled) * unit
+      const reach = radius + (spark.distance + travelled) * unit
       const side = spark.size * unit
       ctx.fillStyle = `rgba(${INK}, ${(1 - age) * Math.min(1, age * 8)})`
       ctx.save()

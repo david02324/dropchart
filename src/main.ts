@@ -1,5 +1,5 @@
 import { byId, say } from './dom.ts'
-import { importFile } from './import.ts'
+import { collect, importFile } from './import.ts'
 import { addSet, enter, go } from './select.ts'
 
 const overlay = byId('overlay')
@@ -54,6 +54,30 @@ input.addEventListener('change', () => {
   if (input.files?.length) void take([...input.files])
   input.value = ''
 })
+
+const BUNDLED = ['null-function']
+
+async function loadBundled() {
+  for (const name of BUNDLED) {
+    try {
+      const base = `${import.meta.env.BASE_URL}songs/${name}/`
+      const files = ['chart.osu', 'audio.mp3']
+      const loaded = await Promise.all(
+        files.map(async (file): Promise<[string, Uint8Array]> => {
+          const response = await fetch(base + file)
+          if (!response.ok) throw new Error(file)
+          return [file, new Uint8Array(await response.arrayBuffer())]
+        }),
+      )
+      const set = collect(name, loaded)
+      if (set.charts.length > 0) addSet(set, true)
+    } catch {
+      continue
+    }
+  }
+}
+
+void loadBundled()
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
   void import('./demo.ts').then(async ({ demoSets }) => {

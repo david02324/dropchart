@@ -1,8 +1,8 @@
 import type { Chart, ChartSet } from './chart.ts'
+import { settings } from './settings.ts'
 
 const DELAY = 300
 const FADE = 400
-const VOLUME = 0.7
 const TYPES: Record<string, string> = {
   mp3: 'audio/mpeg',
   ogg: 'audio/ogg',
@@ -40,7 +40,11 @@ function release() {
 
 export function previewState(): { chart: Chart; time: number; level: number } | undefined {
   if (!player || !source || player.paused) return undefined
-  return { chart: source, time: player.currentTime * 1000, level: player.volume / VOLUME }
+  return { chart: source, time: player.currentTime * 1000, level: settings.volume > 0 ? Math.min(1, player.volume / settings.volume) : 1 }
+}
+
+export function applyVolume() {
+  if (player && !player.paused) player.volume = settings.volume
 }
 
 export function stopPreview() {
@@ -71,7 +75,21 @@ export function preview(set: ChartSet, chart: Chart) {
         point = wanted < 0 || wanted > element.duration ? 0.4 * element.duration : wanted
         element.currentTime = point
         if (player !== element) return
-        void element.play().then(() => player === element && fade(element, VOLUME), () => undefined)
+        const begin = () => {
+          if (player !== element) return Promise.resolve()
+          return element.play().then(() => {
+            if (player === element) fade(element, settings.volume)
+          })
+        }
+        const unlock = () => {
+          window.removeEventListener('pointerdown', unlock, true)
+          window.removeEventListener('keydown', unlock, true)
+          void begin().catch(() => undefined)
+        }
+        void begin().catch(() => {
+          window.addEventListener('pointerdown', unlock, true)
+          window.addEventListener('keydown', unlock, true)
+        })
       },
       { once: true },
     )

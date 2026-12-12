@@ -18,5 +18,9 @@ export function layoutFor(keys: number): string[] | undefined {
 export function keyLabel(code: string): string {
   if (code === 'Space') return 'SPC'
   if (code === 'Semicolon') return ';'
-  return code.replace('Key', '')
+  if (code === 'Comma') return ','
+  if (code === 'Period') return '.'
+  if (code === 'Slash') return '/'
+  if (code === 'Quote') return "'"
+  return code.replace(/^(Key|Digit|Arrow)/, '').slice(0, 5).toUpperCase()
 }

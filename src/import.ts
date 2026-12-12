@@ -11,7 +11,7 @@ function extract(data: Uint8Array): Promise<Unzipped> {
   })
 }
 
-function collect(source: string, entries: Iterable<[string, Uint8Array]>): ChartSet {
+export function collect(source: string, entries: Iterable<[string, Uint8Array]>): ChartSet {
   const decoder = new TextDecoder('utf-8')
   const files = new Map<string, Uint8Array>()
   const charts: Chart[] = []

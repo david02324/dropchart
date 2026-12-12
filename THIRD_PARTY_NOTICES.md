@@ -25,3 +25,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## Bundled music
+
+### Null Function
+
+- Author: congusbongus
+- Source: https://opengameart.org/content/null-function
+- Licence: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)
+- Changes: converted from Ogg Vorbis to MP3. Files: `public/songs/null-function/audio.mp3`.
+
+The chart in `public/songs/null-function/chart.osu` was made for Dropchart.

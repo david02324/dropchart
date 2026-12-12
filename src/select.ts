@@ -3,11 +3,12 @@ import { byId, el, say } from './dom.ts'
 import { play } from './play/play.ts'
 import { commonBeatLength } from './play/scroll.ts'
 import { preview, stopPreview } from './preview.ts'
+import { startOptions } from './options.ts'
 import { startPulse } from './pulse.ts'
 import { showResult } from './result.ts'
 import { osuMania } from './rules/osu.ts'
 import type { Ruleset } from './rules/ruleset.ts'
-import { save, settings } from './settings.ts'
+import { settings } from './settings.ts'
 
 const MIME: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -214,13 +215,17 @@ function songRow(set: ChartSet): HTMLElement {
   return row
 }
 
+function started(): boolean {
+  return document.body.classList.contains('library') && !document.body.classList.contains('settings')
+}
+
 export function enter() {
   if (document.body.classList.contains('library')) return
   document.body.classList.add('library')
   byId('landing').inert = true
 }
 
-export function addSet(set: ChartSet) {
+export function addSet(set: ChartSet, stay = false) {
   for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
   set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
   const entry: Entry = { set, chart: 0, node: songRow(set), art: new Map() }
@@ -235,31 +240,16 @@ export function addSet(set: ChartSet) {
   index = entries.length - 1
   document.body.classList.add('filled')
   byId('empty').inert = true
-  enter()
+  if (!stay) enter()
   entry.node.getBoundingClientRect()
   layout()
   refresh(entries.length > 1)
 }
 
-const videoToggle = byId('video-toggle')
-
-function showVideoSetting() {
-  videoToggle.textContent = settings.video ? 'Video on' : 'Video off'
-  videoToggle.setAttribute('aria-pressed', String(settings.video))
-}
-
-videoToggle.addEventListener('click', () => {
-  settings.video = !settings.video
-  save()
-  showVideoSetting()
-  videoToggle.blur()
-})
-showVideoSetting()
-
 window.addEventListener('resize', layout)
 
 window.addEventListener('keydown', (event) => {
-  if (entries.length === 0 || busy || event.metaKey || event.ctrlKey || event.altKey) return
+  if (entries.length === 0 || busy || !started() || event.metaKey || event.ctrlKey || event.altKey) return
   const entry = entries[index]
   if (event.key === 'ArrowUp') go(index - 1)
   else if (event.key === 'ArrowDown') go(index + 1)
@@ -273,7 +263,7 @@ window.addEventListener('keydown', (event) => {
 root.addEventListener(
   'wheel',
   (event) => {
-    if (busy) return
+    if (busy || !started()) return
     scrolled += event.deltaY
     if (Math.abs(scrolled) < WHEEL_STEP || event.timeStamp - scrollAt < WHEEL_GAP) return
     go(index + Math.sign(scrolled))
@@ -284,3 +274,4 @@ root.addEventListener(
 )
 
 startPulse()
+startOptions()

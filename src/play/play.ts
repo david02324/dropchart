@@ -1,15 +1,15 @@
 import type { Chart, ChartSet } from '../chart.ts'
 import { byId } from '../dom.ts'
 import type { Ruleset, Session } from '../rules/ruleset.ts'
-import { keyLabel, layoutFor } from './keys.ts'
+import { keyLabel } from './keys.ts'
+import { bindingFor, settings } from '../settings.ts'
 import { scroller } from './scroll.ts'
 import { openVideo, type Backdrop } from './video.ts'
 
 const LEAD = 1500
 const OUTRO = 1500
 const FADE = 300
-const SCROLL_SPEED = 8
-const TIME_RANGE = 11485 / SCROLL_SPEED
+const TIME_RANGE_BASE = 11485
 const NOTE_HEIGHT = 22
 const STAGE_WIDTH = 1024
 const STAGE_HEIGHT = 768
@@ -45,7 +45,8 @@ export async function play(
   auto: boolean,
   video: boolean,
 ): Promise<Session | null> {
-  const layout = layoutFor(chart.keys)
+  const layout = bindingFor(chart.keys)
+  const TIME_RANGE = TIME_RANGE_BASE / settings.speed
   if (!layout) throw new Error(`No key layout for ${chart.keys}K yet`)
   const bytes = set.files.get(chart.audioFile.replace(/\\/g, '/').toLowerCase())
   if (!bytes) throw new Error(`Audio file not found: ${chart.audioFile}`)
@@ -88,6 +89,7 @@ export async function play(
   let height = 0
 
   const gain = audio.createGain()
+  gain.gain.value = settings.volume
   gain.connect(audio.destination)
   const source = audio.createBufferSource()
   source.buffer = buffer
@@ -99,7 +101,7 @@ export async function play(
   let clockAt = performance.now()
 
   function songTime(now: number): number {
-    const raw = (audio.currentTime - startAt) * 1000 - latency
+    const raw = (audio.currentTime - startAt) * 1000 - latency - settings.offset
     const guess = clock + (now - clockAt)
     clock = Math.abs(raw - guess) > 12 ? raw : guess + (raw - guess) * 0.05
     clockAt = now

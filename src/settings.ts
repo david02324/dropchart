@@ -1,10 +1,16 @@
+import { layoutFor } from './play/keys.ts'
+
 const KEY = 'dropchart.settings'
 
 export interface Settings {
   video: boolean
+  volume: number
+  speed: number
+  offset: number
+  keys: Record<string, string[]>
 }
 
-const DEFAULTS: Settings = { video: true }
+const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, keys: {} }
 
 function load(): Settings {
   try {
@@ -22,4 +28,10 @@ export function save() {
   } catch {
     return
   }
+}
+
+export function bindingFor(keys: number): string[] | undefined {
+  const custom = settings.keys[keys]
+  const base = layoutFor(keys)
+  return custom && base && custom.length === base.length ? custom : base
 }
