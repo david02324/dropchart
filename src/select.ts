@@ -225,6 +225,11 @@ export function enter() {
   byId('landing').inert = true
 }
 
+function leave() {
+  document.body.classList.remove('library')
+  byId('landing').inert = false
+}
+
 export function addSet(set: ChartSet, stay = false) {
   for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
   set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
@@ -249,7 +254,12 @@ export function addSet(set: ChartSet, stay = false) {
 window.addEventListener('resize', layout)
 
 window.addEventListener('keydown', (event) => {
-  if (entries.length === 0 || busy || !started() || event.metaKey || event.ctrlKey || event.altKey) return
+  if (busy || !started() || event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.key === 'Escape') {
+    leave()
+    return
+  }
+  if (entries.length === 0) return
   const entry = entries[index]
   if (event.key === 'ArrowUp') go(index - 1)
   else if (event.key === 'ArrowDown') go(index + 1)

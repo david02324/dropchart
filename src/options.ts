@@ -127,7 +127,7 @@ export function startOptions() {
       if (!document.body.classList.contains('settings')) return
       if (waiting >= 0) {
         event.preventDefault()
-        event.stopPropagation()
+        event.stopImmediatePropagation()
         if (event.code !== 'Escape') {
           const binding = [...(bindingFor(count) ?? layoutFor(count) ?? [])]
           const taken = binding.indexOf(event.code)
@@ -140,7 +140,10 @@ export function startOptions() {
         paintKeys()
         return
       }
-      if (event.code === 'Escape') open(false)
+      if (event.code === 'Escape') {
+        event.stopImmediatePropagation()
+        open(false)
+      }
     },
     true,
   )
