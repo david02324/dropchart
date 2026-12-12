@@ -11,6 +11,10 @@ const TYPES: Record<string, string> = {
   flac: 'audio/flac',
 }
 
+function level(): number {
+  return settings.muted ? 0 : settings.volume
+}
+
 let player: HTMLAudioElement | undefined
 let source: Chart | undefined
 let playing = ''
@@ -93,7 +97,11 @@ export function previewState(): { chart: Chart; time: number; level: number } | 
 }
 
 export function applyVolume() {
-  if (player && !player.paused) player.volume = settings.volume
+  if (player && !player.paused) player.volume = level()
+}
+
+export function applyMute() {
+  if (player && !player.paused) fade(player, level())
 }
 
 export function stopPreview() {
@@ -130,7 +138,7 @@ export function preview(set: ChartSet, chart: Chart) {
           return element.play().then(() => {
             if (player !== element) return
             listener('playing')
-            fade(element, settings.volume)
+            fade(element, level())
           })
         }
         const unlock = () => {

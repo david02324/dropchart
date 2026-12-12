@@ -1,6 +1,7 @@
 import type { Chart } from './chart.ts'
 import { byId } from './dom.ts'
 import { previewEnergy, previewState } from './preview.ts'
+import { settings } from './settings.ts'
 
 const SWELL = 0.012
 const ATTACK = 0.08
@@ -72,7 +73,7 @@ export function startPulse() {
 
   function frame(now: number) {
     requestAnimationFrame(frame)
-    const state = previewState()
+    const state = settings.muted ? undefined : previewState()
     const found = state && beatAt(state.chart, state.time)
     let swell = 0
     if (state && found) {

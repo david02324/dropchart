@@ -133,10 +133,16 @@ Added charts stay in this browser until removed.</p>
         </main>
       </div>
       <div class="select-top">
-        <span class="mark">Dropchart</span>
         <span class="select-tools">
           <span id="count" class="meta"></span>
           <button id="install" class="add meta install gone" type="button">Install</button>
+          <button id="mute-toggle" class="add meta mute" type="button" aria-pressed="false" aria-label="Mute">
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M2 6h2.5L8 3v10L4.5 10H2z" />
+              <g class="mute-on"><path d="M10.5 5.8a3 3 0 0 1 0 4.4" /><path d="M12.3 4a5.5 5.5 0 0 1 0 8" /></g>
+              <g class="mute-off"><path d="M10.5 6l4 4M14.5 6l-4 4" /></g>
+            </svg>
+          </button>
           <button id="settings-toggle" class="add meta" type="button">Settings</button>
           <button id="skins-toggle" class="add meta" type="button">Skins</button>
           <button id="add-toggle" class="add meta" type="button">Add files</button>

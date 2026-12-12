@@ -27,12 +27,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.mark {
-  font-weight: 800;
-  font-size: 18px;
-  letter-spacing: -0.02em;
-}
-
 .tag,
 .formats,
 .status,
@@ -736,6 +730,26 @@ body.library.adding .select-foot {
 .select-tools {
   display: flex;
   gap: 24px;
+}
+
+.mute {
+  display: flex;
+  align-self: center;
+  border: 0;
+}
+
+.mute svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mute g {
+  transition: opacity 160ms ease;
+}
+
+.mute[aria-pressed='false'] .mute-off,
+.mute[aria-pressed='true'] .mute-on {
+  opacity: 0;
 }
 
 .add {

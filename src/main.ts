@@ -2,11 +2,11 @@ import { byId, say } from './dom.ts'
 import { collect, importBytes } from './import.ts'
 import { known, storeFile, storedFile, storedIds } from './library.ts'
 import { keepOffline, startInstall } from './install.ts'
-import { onPreview } from './preview.ts'
+import { applyMute, onPreview } from './preview.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
 import { loadScores } from './scores.ts'
-import { settings } from './settings.ts'
+import { save, settings } from './settings.ts'
 import { addSkin, applyCursor } from './skin.ts'
 import { showSkins, startSkins } from './skins.ts'
 
@@ -63,6 +63,23 @@ definePanel('adding', (on) => {
 })
 
 startSkins()
+
+const mute = byId<HTMLButtonElement>('mute-toggle')
+
+function showMute() {
+  mute.setAttribute('aria-label', settings.muted ? 'Unmute' : 'Mute')
+  mute.title = settings.muted ? 'Unmute' : 'Mute'
+  mute.setAttribute('aria-pressed', String(settings.muted))
+}
+
+mute.addEventListener('click', () => {
+  settings.muted = !settings.muted
+  save()
+  showMute()
+  applyMute()
+  mute.blur()
+})
+showMute()
 
 const about = byId('about')
 
