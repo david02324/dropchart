@@ -15,6 +15,50 @@ let player: HTMLAudioElement | undefined
 let source: Chart | undefined
 let playing = ''
 let timer = 0
+let context: AudioContext | undefined
+let analyser: AnalyserNode | undefined
+let wave = new Float32Array(0)
+let spectrum = new Float32Array(0)
+const wired = new WeakSet<HTMLAudioElement>()
+
+function wire(element: HTMLAudioElement | undefined) {
+  try {
+    context ??= new AudioContext()
+    if (context.state !== 'running') {
+      void context.resume().catch(() => undefined)
+      return
+    }
+    if (!element || wired.has(element)) return
+    if (!analyser) {
+      analyser = context.createAnalyser()
+      analyser.fftSize = 2048
+      analyser.smoothingTimeConstant = 0
+      analyser.connect(context.destination)
+      wave = new Float32Array(analyser.fftSize)
+      spectrum = new Float32Array(analyser.frequencyBinCount)
+    }
+    context.createMediaElementSource(element).connect(analyser)
+    wired.add(element)
+  } catch {
+    return
+  }
+}
+
+window.addEventListener('pointerdown', () => wire(player), true)
+window.addEventListener('keydown', () => wire(player), true)
+
+export function previewEnergy(): { loud: number; bass: number } | undefined {
+  if (!player || player.paused || !analyser || !context || !wired.has(player)) return undefined
+  if (context.state !== 'running' || player.volume < 0.02) return undefined
+  analyser.getFloatTimeDomainData(wave)
+  let sum = 0
+  for (const sample of wave) sum += sample * sample
+  analyser.getFloatFrequencyData(spectrum)
+  const last = Math.max(2, Math.round(150 / (context.sampleRate / analyser.fftSize)))
+  let low = 0
+  for (let bin = 1; bin <= last; bin++) low += Math.pow(10, spectrum[bin] / 20)
+  return { loud: Math.sqrt(sum / wave.length) / player.volume, bass: low / player.volume }
+}
 
 function fade(element: HTMLAudioElement, to: number, done?: () => void) {
   const from = element.volume
@@ -77,6 +121,7 @@ export function preview(set: ChartSet, chart: Chart) {
         if (player !== element) return
         const begin = () => {
           if (player !== element) return Promise.resolve()
+          wire(element)
           return element.play().then(() => {
             if (player === element) fade(element, settings.volume)
           })
