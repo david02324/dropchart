@@ -21,6 +21,8 @@ const PAUSE_COOLDOWN = 1000
 const RESUME_DELAY = 200
 const RESUME_COUNTDOWN = 2000
 const RESUME_COUNT = 3
+const FAIL_LENGTH = 2500
+const GAUGE = 300
 const INK = '#111'
 const STAGE = '#000'
 const STAGE_INK = '#f5f5f5'
@@ -205,8 +207,15 @@ export async function play(
   let clockAt = performance.now()
 
   let halted = false
+  let failedAt: number | undefined
+  let failedFrom = 0
+  let shownHealth = 1
 
   function songTime(now: number): number {
+    if (failedAt !== undefined) {
+      const spent = Math.min(FAIL_LENGTH, now - failedAt)
+      return failedFrom + spent - (spent * spent) / (FAIL_LENGTH * 2)
+    }
     if (halted) return clock
     const raw = (audio.currentTime - startAt) * 1000 - latency - settings.offset
     const guess = clock + (now - clockAt)
@@ -646,7 +655,7 @@ export async function play(
       ctx.fillRect(width - 56 - scoreWidth, 20, scoreWidth + 32, 84)
       ctx.font = `12px ${MONO}`
       const linesWidth = Math.max(...lines.map((line) => ctx.measureText(line).width))
-      ctx.fillRect(16, 16, linesWidth + 32, lines.length * 20 + 16)
+      ctx.fillRect(16, 12, Math.max(linesWidth, GAUGE) + 32, lines.length * 20 + 36)
     }
     ctx.textAlign = 'right'
     ctx.fillStyle = ink
@@ -656,7 +665,13 @@ export async function play(
     ctx.font = `12px ${MONO}`
     ctx.fillText(`${(session.accuracy * 100).toFixed(2)}%  ${session.rank}`, width - 40, 88)
     ctx.textAlign = 'left'
-    lines.forEach((line, at) => ctx.fillText(line, 32, 40 + at * 20))
+    lines.forEach((line, at) => ctx.fillText(line, 32, 56 + at * 20))
+
+    shownHealth += (session.health - shownHealth) * 0.2
+    ctx.fillStyle = look ? '#333' : FAINT
+    ctx.fillRect(32, 24, GAUGE, 6)
+    ctx.fillStyle = ink
+    ctx.fillRect(32, 24, GAUGE * Math.min(1, Math.max(0, shownHealth)), 6)
 
     ctx.fillStyle = ink
     ctx.fillRect(0, 0, width * Math.min(1, Math.max(0, time / (chart.duration + OUTRO))), 2)
@@ -665,14 +680,16 @@ export async function play(
   return new Promise((resolve) => {
     let frame = 0
     let over = false
-    let phase: 'play' | 'paused' | 'resuming' = 'play'
+    let phase: 'play' | 'paused' | 'resuming' | 'failing' | 'failed' = 'play'
     let pausedAt: number | undefined
     let resumeFrom = 0
     let unfocused = false
     let chosen = 0
     const firstNote = chart.notes[0]?.time ?? 0
     const menu = byId('pause')
-    const items = [...menu.querySelectorAll<HTMLButtonElement>('.pause-item')]
+    const every = [...menu.querySelectorAll<HTMLButtonElement>('.pause-item')]
+    let items = every
+    const heading = menu.querySelector('h2')!
     const info = byId('pause-info')
 
     function eventTime(event: KeyboardEvent): number {
@@ -690,6 +707,38 @@ export async function play(
       items.forEach((item, index) => item.classList.toggle('on', index === chosen))
     }
 
+    function progressText(time: number): string {
+      const progress = Math.round(Math.min(1, Math.max(0, (time - firstNote) / Math.max(1, chart.duration - firstNote))) * 100)
+      return `Retries ${retries} / Song progress ${progress}%`
+    }
+
+    function dress(failed: boolean) {
+      heading.textContent = failed ? 'Failed' : 'Paused'
+      every[0].hidden = failed
+      items = failed ? every.slice(1) : every
+      choose(0)
+    }
+
+    function fail(now: number) {
+      drop()
+      failedFrom = songTime(now)
+      failedAt = now
+      phase = 'failing'
+      source.playbackRate.setValueAtTime(1, audio.currentTime)
+      source.playbackRate.linearRampToValueAtTime(0.01, audio.currentTime + FAIL_LENGTH / 1000)
+      gain.gain.setTargetAtTime(0, audio.currentTime + FAIL_LENGTH / 2000, FAIL_LENGTH / 6000)
+      screen.classList.add('failing')
+    }
+
+    function failed() {
+      if (phase !== 'failing') return
+      phase = 'failed'
+      void audio.suspend()
+      info.textContent = progressText(failedFrom)
+      dress(true)
+      showMenu(true)
+    }
+
     function showMenu(on: boolean) {
       menu.classList.toggle('on', on)
       menu.inert = !on
@@ -697,7 +746,7 @@ export async function play(
     }
 
     function pause(): boolean {
-      if (over || auto || phase === 'paused') return false
+      if (over || auto || (phase !== 'play' && phase !== 'resuming')) return false
       const time = songTime(performance.now())
       if (phase === 'play' && !resting(time) && pausedAt !== undefined && time < pausedAt + PAUSE_COOLDOWN) return false
       drop()
@@ -706,9 +755,8 @@ export async function play(
       phase = 'paused'
       pausedAt = time
       void audio.suspend()
-      const progress = Math.round(Math.min(1, Math.max(0, (time - firstNote) / Math.max(1, chart.duration - firstNote))) * 100)
-      info.textContent = `Retries ${retries} / Song progress ${progress}%`
-      choose(0)
+      info.textContent = progressText(time)
+      dress(false)
       showMenu(true)
       return true
     }
@@ -742,7 +790,7 @@ export async function play(
 
     function click(event: MouseEvent) {
       const item = (event.target as HTMLElement).closest<HTMLButtonElement>('.pause-item')
-      if (item && phase === 'paused') act(item.dataset.act)
+      if (item && (phase === 'paused' || phase === 'failed')) act(item.dataset.act)
     }
 
     function hover(event: MouseEvent) {
@@ -754,12 +802,14 @@ export async function play(
       if (event.code === 'Escape') {
         event.preventDefault()
         if (auto) finish(null)
-        else if (phase === 'paused') {
-          if (!event.repeat) resume()
-        } else if (!event.repeat) pause()
+        else if (event.repeat) return
+        else if (phase === 'paused') resume()
+        else if (phase === 'failing') failed()
+        else if (phase === 'failed') finish(null)
+        else pause()
         return
       }
-      if (phase === 'paused') {
+      if (phase === 'paused' || phase === 'failed') {
         if (event.code === 'ArrowUp' || event.code === 'ArrowDown') choose(chosen + (event.code === 'ArrowUp' ? -1 : 1))
         else if (event.code === 'Enter' || event.code === 'NumpadEnter') act(items[chosen].dataset.act)
         else return
@@ -807,7 +857,7 @@ export async function play(
 
     function guard() {
       if (over || !unfocused || auto) return
-      if (phase === 'paused') return
+      if (phase === 'paused' || phase === 'failing' || phase === 'failed') return
       if (phase !== 'play' || resting(songTime(performance.now())) || !pause()) window.setTimeout(guard, 50)
     }
 
@@ -826,6 +876,7 @@ export async function play(
       gain.gain.setTargetAtTime(0, audio.currentTime, FADE / 4000)
       window.setTimeout(() => void audio.close(), FADE)
       screen.classList.remove('on')
+      window.setTimeout(() => screen.classList.remove('failing'), FADE)
       window.setTimeout(() => {
         backdrop?.close()
         back.classList.remove('on')
@@ -842,6 +893,12 @@ export async function play(
         fpsFrom = now
       }
       const time = songTime(now)
+      if (failedAt !== undefined) {
+        draw(time)
+        if (now - failedAt >= FAIL_LENGTH) failed()
+        frame = requestAnimationFrame(tick)
+        return
+      }
       if (halted) {
         draw(time)
         if (phase === 'resuming') {
@@ -876,6 +933,7 @@ export async function play(
         if (session.combo > comboWas) comboAt = time
         comboWas = session.combo
       }
+      if (session.failed && !auto) fail(now)
       draw(time)
       if (time > chart.duration + OUTRO) finish(session)
       else frame = requestAnimationFrame(tick)

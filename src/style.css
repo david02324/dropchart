@@ -840,6 +840,14 @@ html.skinned #play.on:not(.halt) * {
   margin: 20px 0 0;
 }
 
+#field {
+  transition: opacity 2500ms ease-out;
+}
+
+#play.failing #field {
+  opacity: 0.35;
+}
+
 #field,
 #backdrop {
   position: absolute;

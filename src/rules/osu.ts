@@ -49,7 +49,78 @@ function comboFactor(combo: number): number {
   return Math.min(Math.max(0.5, Math.log(combo) / Math.log(COMBO_BASE)), COMBO_CAP)
 }
 
+function healthMultiplier(chart: Chart): number {
+  const hp = chart.hp
+  const range = (min: number, mid: number, max: number) =>
+    hp > 5 ? mid + ((max - mid) * (hp - 5)) / 5 : hp < 5 ? mid + ((mid - min) * (hp - 5)) / 5 : mid
+  const lowestEver = range(0.975, 0.8, 0.3)
+  const lowestEnd = range(0.99, 0.9, 0.4)
+  const recoveryWanted = range(0.04, 0.02, 0)
+  const breaks = chart.breaks ?? []
+  const notes = chart.notes
+  if (notes.length === 0) return 1
+  let multiplier = 1
+  let drop = 0.00025
+  for (let round = 0; round < 5000; round++) {
+    const gain = multiplier * (0.0055 - hp * 0.0005)
+    let health = 1
+    let uncapped = 1
+    let last = notes[0].time
+    let rest = 0
+    let fail = false
+    const reduce = (amount: number) => {
+      uncapped = Math.max(0, uncapped - amount)
+      health = Math.max(0, health - amount)
+    }
+    const raise = (amount: number) => {
+      uncapped += amount
+      health = Math.max(0, Math.min(1, health + amount))
+    }
+    for (const note of notes) {
+      const end = note.end ?? note.time
+      while (rest < breaks.length && breaks[rest].end <= note.time) {
+        last = note.time
+        rest++
+      }
+      reduce(drop * (note.time - last))
+      last = end
+      if (health <= lowestEver) {
+        fail = true
+        drop *= 0.96
+        break
+      }
+      const reduction = drop * (end - note.time)
+      const overkill = Math.max(0, reduction - health)
+      reduce(reduction)
+      if (note.end !== undefined) {
+        raise(gain)
+        raise(gain)
+      }
+      if (overkill > 0 && health - overkill <= lowestEver) {
+        fail = true
+        drop *= 0.96
+        break
+      }
+      if (note.end === undefined) raise(gain)
+    }
+    if (!fail && health < lowestEnd) {
+      fail = true
+      drop *= 0.94
+      multiplier *= 1.01
+    }
+    if (!fail && (uncapped - 1) / notes.length < recoveryWanted) {
+      fail = true
+      drop *= 0.96
+      multiplier *= 1.01
+    }
+    if (!Number.isFinite(multiplier)) return 1
+    if (!fail) return multiplier
+  }
+  return multiplier
+}
+
 function start(chart: Chart): Session {
+  const healthScale = healthMultiplier(chart)
   const windows = hitWindows(chart.od)
   const lanes: Obj[][] = Array.from({ length: chart.keys }, () => [])
   for (const note of chart.notes) {
@@ -109,6 +180,19 @@ function start(chart: Chart): Session {
         (850000 * Math.pow(accuracy, 2 + 2 * accuracy) * judged) / total,
     )
     session.rank = rank()
+    if (!session.failed) {
+      const hp = chart.hp
+      const change =
+        result === 'miss'
+          ? -(hp + 1) * (obj.end === undefined ? 0.0075 : 0.00375)
+          : result === 'meh'
+            ? -(hp + 1) * 0.0016
+            : result === 'ok'
+              ? 0
+              : healthScale * ((result === 'good' ? 0.004 : result === 'great' ? 0.005 : 0.0055) - hp * (result === 'good' ? 0.0004 : 0.0005))
+      session.health = Math.min(1, Math.max(0, session.health + change))
+      if (session.health <= 1e-7) session.failed = true
+    }
     events.push({ lane: obj.lane, tier: result, offset })
   }
 
@@ -170,6 +254,8 @@ function start(chart: Chart): Session {
     combo: 0,
     maxCombo: 0,
     rank: 'SS',
+    health: 1,
+    failed: false,
     finished: total === 0,
 
     press(laneIndex, time) {

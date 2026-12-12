@@ -29,6 +29,8 @@ export interface Session {
   combo: number
   maxCombo: number
   rank: string
+  health: number
+  failed: boolean
   finished: boolean
   press(lane: number, time: number): void
   release(lane: number, time: number): void
