@@ -87,7 +87,6 @@ definePanel('about', (on) => {
   about.inert = !on
 })
 
-byId('about-toggle').addEventListener('click', () => showPanel('about'))
 byId('about-back').addEventListener('click', () => showPanel(''))
 byId('about-open').addEventListener('click', (event) => {
   event.stopPropagation()
