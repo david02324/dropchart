@@ -15,6 +15,7 @@ const STAGE_WIDTH = 1024
 const STAGE_HEIGHT = 768
 const COLUMN = 60
 const JUDGE_FADE = 500
+const FLASH = 240
 const INK = '#111'
 const PAPER = '#f5f5f5'
 const MUTE = '#6b6b6b'
@@ -83,6 +84,8 @@ export async function play(
   const drawFrom = layout.map(() => 0)
   const script = auto ? autoEvents(chart) : []
   let scriptAt = 0
+  const flashAt = layout.map(() => -Infinity)
+  const gripped = layout.map(() => false)
   let judgeText = ''
   let judgeAt = -Infinity
   let width = 0
@@ -150,6 +153,7 @@ export async function play(
 
     for (let lane = 0; lane < chart.keys; lane++) {
       const objects = session.lanes[lane]
+      gripped[lane] = false
       const x = starts[lane] + 3
       const w = widths[lane] - 5
       while (drawFrom[lane] < objects.length) {
@@ -164,7 +168,10 @@ export async function play(
         if (object.done && object.hit) continue
         ctx.globalAlpha = object.missed ? 0.3 : 1
         if (object.end !== undefined) {
-          if (object.holding && !object.missed) y = Math.min(y, hitY)
+          if (object.holding && !object.missed) {
+            y = Math.min(y, hitY)
+            gripped[lane] = true
+          }
           const top = Math.min(yOf(object.end), y) - NOTE_HEIGHT
           ctx.fillStyle = object.holding && !object.missed ? MUTE : BODY
           ctx.fillRect(x + 6, top, w - 12, y - top)
@@ -181,6 +188,26 @@ export async function play(
     ctx.fillRect(left, hitY - 1, fieldWidth, 2)
     ctx.fillRect(left - 1, 0, 1, height)
     ctx.fillRect(left + fieldWidth, 0, 1, height)
+
+    for (let lane = 0; lane < chart.keys; lane++) {
+      const age = gripped[lane] ? 0.35 : (time - flashAt[lane]) / FLASH
+      if (age < 0 || age >= 1) continue
+      const x = starts[lane] + 3
+      const w = widths[lane] - 5
+      const rise = hitY * 0.32
+      const glow = ctx.createLinearGradient(0, hitY - rise, 0, hitY)
+      glow.addColorStop(0, 'rgba(17, 17, 17, 0)')
+      glow.addColorStop(1, `rgba(17, 17, 17, ${0.22 * (1 - age)})`)
+      ctx.fillStyle = glow
+      ctx.fillRect(x, hitY - rise, w, rise)
+      if (gripped[lane]) continue
+      const grow = 14 * scale * (1 - Math.pow(1 - age, 3))
+      ctx.globalAlpha = 1 - age
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 2
+      ctx.strokeRect(x - grow, hitY - NOTE_HEIGHT - grow, w + grow * 2, NOTE_HEIGHT + grow * 2)
+      ctx.globalAlpha = 1
+    }
 
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -310,6 +337,7 @@ export async function play(
       session.advance(time)
       for (const judged of session.drain()) {
         judgeText = labels.get(judged.tier) ?? judged.tier
+        if (judged.tier !== 'miss') flashAt[judged.lane] = time
         judgeAt = time
       }
       draw(time)
