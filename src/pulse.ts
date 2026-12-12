@@ -46,6 +46,7 @@ export function startPulse() {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const stage = byId('stage')
   const disc = byId('disc')
+  const play = byId('play')
   const canvas = byId<HTMLCanvasElement>('sparks')
   const ctx = canvas.getContext('2d')!
   const sparks: Spark[] = []
@@ -72,6 +73,14 @@ export function startPulse() {
 
   function frame(now: number) {
     requestAnimationFrame(frame)
+    if (play.classList.contains('on')) {
+      if (sparks.length === 0 && !dirty) return
+      sparks.length = 0
+      dirty = false
+      disc.style.transform = ''
+      ctx.clearRect(0, 0, stage.clientWidth, stage.clientHeight)
+      return
+    }
     const state = previewSilent() ? undefined : previewState()
     const found = state && beatAt(state.chart, state.time)
     let swell = 0

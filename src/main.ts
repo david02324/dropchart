@@ -322,6 +322,17 @@ async function restore(id: number) {
   }
 }
 
+function idle(): Promise<void> {
+  const play = byId('play')
+  return new Promise((resolve) => {
+    const check = () => {
+      if (play.classList.contains('on')) window.setTimeout(check, 500)
+      else resolve()
+    }
+    check()
+  })
+}
+
 async function start() {
   const first = settings.last?.stored
   if (first !== undefined) hush()
@@ -331,7 +342,11 @@ async function start() {
   if (first !== undefined) await restore(first)
   resume()
   if (document.querySelectorAll('#wheel .song').length === 0) ready()
-  for (const id of await storedIds()) if (id !== first) await restore(id)
+  for (const id of await storedIds()) {
+    if (id === first) continue
+    await idle()
+    await restore(id)
+  }
 }
 
 if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {

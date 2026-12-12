@@ -280,6 +280,22 @@ export async function play(
     ctx.drawImage(sprite, cx - half, cy - half, half * 2, half * 2)
   }
 
+  const WARM_FRAMES = 4
+  let warmed = 0
+  let glow: CanvasGradient | undefined
+  let glowKey = ''
+
+  function glowFor(hitY: number, rise: number): CanvasGradient {
+    const key = `${hitY}/${rise}`
+    if (!glow || glowKey !== key) {
+      glow = ctx.createLinearGradient(0, hitY - rise, 0, hitY)
+      glow.addColorStop(0, 'rgba(17, 17, 17, 0)')
+      glow.addColorStop(1, 'rgba(17, 17, 17, 0.22)')
+      glowKey = key
+    }
+    return glow
+  }
+
   function draw(time: number) {
     if (look) {
       drawSkinned(look, time)
@@ -391,11 +407,10 @@ export async function play(
       const x = starts[lane] + 3
       const w = widths[lane] - 5
       const rise = hitY * 0.32
-      const glow = ctx.createLinearGradient(0, hitY - rise, 0, hitY)
-      glow.addColorStop(0, 'rgba(17, 17, 17, 0)')
-      glow.addColorStop(1, `rgba(17, 17, 17, ${0.22 * (1 - age)})`)
-      ctx.fillStyle = glow
+      ctx.globalAlpha = 1 - age
+      ctx.fillStyle = glowFor(hitY, rise)
       ctx.fillRect(x, hitY - rise, w, rise)
+      ctx.globalAlpha = 1
       if (gripped[lane]) continue
       const grow = 14 * scale * (1 - Math.pow(1 - age, 3))
       ctx.globalAlpha = 1 - age
@@ -419,6 +434,25 @@ export async function play(
     }
 
     const centre = left + fieldWidth / 2
+    if (warmed < WARM_FRAMES) {
+      warmed++
+      ctx.globalAlpha = 0.01
+      ctx.fillStyle = glowFor(hitY, hitY * 0.32)
+      ctx.fillRect(starts[0], hitY - hitY * 0.32, widths[0], hitY * 0.32)
+      ctx.strokeStyle = INK
+      ctx.lineWidth = 2
+      ctx.strokeRect(starts[0], hitY - NOTE_HEIGHT * 2, widths[0], NOTE_HEIGHT)
+      stampMine(centre, hitY - NOTE_HEIGHT * 2, NOTE_HEIGHT * 0.55, 2, INK)
+      ctx.fillStyle = INK
+      ctx.font = `800 ${Math.round(Math.min(72, height * 0.09))}px ${SANS}`
+      ctx.fillText('0123456789', centre, height * 0.3)
+      ctx.font = `700 14px ${MONO}`
+      let line = 0
+      for (const label of labels.values()) ctx.fillText(label, centre, height * 0.3 + 20 * ++line)
+      ctx.font = `800 36px ${SANS}`
+      ctx.fillText('0123456789', centre, height * 0.3 - 60)
+      ctx.globalAlpha = 1
+    }
     if (session.combo > 0) {
       ctx.fillStyle = INK
       ctx.font = `800 ${Math.round(Math.min(72, height * 0.09))}px ${SANS}`
