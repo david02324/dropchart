@@ -11,6 +11,9 @@ const FADE = 300
 const SCROLL_SPEED = 8
 const TIME_RANGE = 11485 / SCROLL_SPEED
 const NOTE_HEIGHT = 22
+const STAGE_WIDTH = 1024
+const STAGE_HEIGHT = 768
+const COLUMN = 60
 const JUDGE_FADE = 500
 const INK = '#111'
 const PAPER = '#f5f5f5'
@@ -115,9 +118,13 @@ export async function play(
   }
 
   function draw(time: number) {
-    const laneWidth = Math.min(84, (width * 0.9) / chart.keys)
-    const fieldWidth = laneWidth * chart.keys
+    const special = chart.keys % 2 === 1 ? chart.keys >> 1 : -1
+    const units = COLUMN * (chart.keys + (special < 0 ? 0 : 1))
+    const scale = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT, (width * 0.9) / units)
+    const fieldWidth = units * scale
     const left = Math.round((width - fieldWidth) / 2)
+    const widths = layout!.map((_, lane) => COLUMN * scale * (lane === special ? 2 : 1))
+    const starts = widths.map((_, lane) => left + widths.slice(0, lane).reduce((sum, value) => sum + value, 0))
     const hitY = Math.round(height - Math.max(90, height * 0.14))
     const here = position(time)
     const yOf = (at: number) => hitY - ((position(at) - here) / TIME_RANGE) * hitY
@@ -128,10 +135,10 @@ export async function play(
     ctx.fillRect(left, 0, fieldWidth, height)
 
     for (let lane = 0; lane < chart.keys; lane++) {
-      const x = left + lane * laneWidth
+      const x = starts[lane]
       if (held[lane]) {
         ctx.fillStyle = '#e6e6e6'
-        ctx.fillRect(x, 0, laneWidth, hitY)
+        ctx.fillRect(x, 0, widths[lane], hitY)
       }
       if (lane > 0) {
         ctx.fillStyle = FAINT
@@ -141,8 +148,8 @@ export async function play(
 
     for (let lane = 0; lane < chart.keys; lane++) {
       const objects = session.lanes[lane]
-      const x = left + lane * laneWidth + 3
-      const w = laneWidth - 5
+      const x = starts[lane] + 3
+      const w = widths[lane] - 5
       while (drawFrom[lane] < objects.length) {
         const object = objects[drawFrom[lane]]
         if (yOf(object.end ?? object.start) - NOTE_HEIGHT <= height && !(object.done && object.hit)) break
@@ -177,13 +184,13 @@ export async function play(
     ctx.textBaseline = 'middle'
     ctx.font = `12px ${MONO}`
     for (let lane = 0; lane < chart.keys; lane++) {
-      const x = left + lane * laneWidth
+      const x = starts[lane]
       if (held[lane]) {
         ctx.fillStyle = INK
-        ctx.fillRect(x + 3, hitY + 8, laneWidth - 5, 40)
+        ctx.fillRect(x + 3, hitY + 8, widths[lane] - 5, 40)
       }
       ctx.fillStyle = held[lane] ? PAPER : MUTE
-      ctx.fillText(keyLabel(layout![lane]), x + laneWidth / 2, hitY + 28)
+      ctx.fillText(keyLabel(layout![lane]), x + widths[lane] / 2, hitY + 28)
     }
 
     const centre = left + fieldWidth / 2

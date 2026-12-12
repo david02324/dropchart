@@ -113,6 +113,7 @@ function paint() {
   const taps = chart.notes.length - holds
   const length = chart.notes.length ? chart.duration - chart.notes[0].time : 0
   const facts = [
+    RULES[chart.format].name,
     `${chart.keys}K / ${plural(taps, 'note')} / ${plural(holds, 'hold')}`,
     `${clock(Math.round(length))} / ${tempo(chart)} BPM`,
     `${(chart.stars ?? 0).toFixed(2)} stars / OD ${amount(chart.od)} / HP ${amount(chart.hp)}`,
@@ -208,7 +209,7 @@ function songRow(set: ChartSet): HTMLElement {
     el('span', 'song-artist', first.artist),
   )
   const amount = set.charts.length === 1 ? '1 chart' : `${set.charts.length} charts`
-  row.append(name, el('span', 'meta', `${keys} / ${amount}`))
+  row.append(name, el('span', 'meta', `${RULES[first.format].name} / ${keys} / ${amount}`))
   return row
 }
 
