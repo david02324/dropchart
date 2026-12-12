@@ -52,7 +52,9 @@ function autoEvents(chart: Chart): AutoEvent[] {
       continue
     }
     if (note.kind === 'roll' && note.end !== undefined) {
+      const next = chart.notes.find((other) => other.lane === note.lane && other.time > note.time && other.kind !== 'fake')
       for (let time = note.time; time < note.end; time += 200) {
+        if (time > note.time && next && next.time - time < 250) break
         events.push({ time, lane: note.lane, down: true })
         events.push({ time: Math.min(note.end, time + 30), lane: note.lane, down: false })
       }
