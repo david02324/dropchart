@@ -3,6 +3,7 @@ import { byId } from '../dom.ts'
 import type { Ruleset, Session } from '../rules/ruleset.ts'
 import { keyLabel } from './keys.ts'
 import { bindingFor, settings } from '../settings.ts'
+import { barLines } from './bars.ts'
 import { scroller } from './scroll.ts'
 import { openVideo, type Backdrop } from './video.ts'
 import { activeSkin, prepare, type Frames, type StageLook } from '../skin.ts'
@@ -93,6 +94,7 @@ export async function play(
   const session = ruleset.start(chart)
   const labels = new Map(ruleset.tiers.map((tier) => [tier.id, tier.label.toUpperCase()]))
   const position = scroller(chart)
+  const bars = barLines(chart)
   const held = layout.map(() => false)
   const drawFrom = layout.map(() => 0)
   const script = auto ? autoEvents(chart) : []
@@ -269,6 +271,25 @@ export async function play(
       }
     }
 
+    for (const bar of bars) {
+      const y = yOf(bar.time)
+      if (y < 0 || y > hitY) continue
+      const h = Math.max(1, (bar.major ? 1.7 : 1.2) * scale)
+      const alpha = bar.major ? 0.5 : 0.2
+      ctx.fillStyle = `rgba(17, 17, 17, ${alpha})`
+      ctx.fillRect(left, y - h / 2, fieldWidth, h)
+      if (!bar.major) continue
+      const reach = 10 * scale
+      for (const side of [-1, 1]) {
+        const edge = side < 0 ? left : left + fieldWidth
+        const fade = ctx.createLinearGradient(edge, 0, edge + side * reach, 0)
+        fade.addColorStop(0, `rgba(17, 17, 17, ${alpha * 0.3})`)
+        fade.addColorStop(1, 'rgba(17, 17, 17, 0)')
+        ctx.fillStyle = fade
+        ctx.fillRect(side < 0 ? edge - reach : edge, y - h / 2, reach, h)
+      }
+    }
+
     for (let lane = 0; lane < chart.keys; lane++) {
       const objects = session.lanes[lane]
       gripped[lane] = false
@@ -404,6 +425,14 @@ export async function play(
       const column = look.columns[lane]
       if (column.lineLeft > 0) ctx.fillRect(starts[lane], 0, column.lineLeft * scale, hitY)
       if (column.lineRight > 0) ctx.fillRect(starts[lane] + widths[lane] - column.lineRight * scale, 0, column.lineRight * scale, hitY)
+    }
+    if (look.barHeight > 0) {
+      ctx.fillStyle = look.barColour
+      const h = Math.max(1, look.barHeight * scale)
+      for (const bar of bars) {
+        const y = yOf(bar.time)
+        if (y >= 0 && y <= hitY) ctx.fillRect(left, y - h / 2, fieldWidth, h)
+      }
     }
     if (look.hint) {
       const image = look.hint.images[0]

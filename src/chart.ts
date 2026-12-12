@@ -23,6 +23,8 @@ export interface ScrollPoint {
   velocity: number
   origin: number
   kiai: boolean
+  meter?: number
+  omit?: boolean
 }
 
 export interface Chart {

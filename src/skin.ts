@@ -40,6 +40,8 @@ export interface StageLook {
   keysUnderNotes: boolean
   stretchBody: boolean
   lineColour: string
+  barColour: string
+  barHeight: number
   judgementColour: string
   lightFrame: number
   noteFrame: number
@@ -61,6 +63,7 @@ interface Mania {
   columnLineWidth: number[]
   explosionWidth: number[]
   holdLightWidth: number[]
+  barHeight: number
   hitPosition: number
   lightPosition: number
   comboPosition: number
@@ -97,6 +100,7 @@ function blank(keys: number): Mania {
     explosionWidth: new Array(keys).fill(0),
     holdLightWidth: new Array(keys).fill(0),
     hitPosition: (480 - 402) * UNIT,
+    barHeight: 1.2,
     lightPosition: (480 - 413) * UNIT,
     comboPosition: 111 * UNIT,
     scorePosition: 300 * UNIT,
@@ -125,6 +129,7 @@ function applyMania(config: Mania, key: string, value: string) {
   else if (key === 'LightingNWidth') fill(value, config.explosionWidth, UNIT)
   else if (key === 'LightingLWidth') fill(value, config.holdLightWidth, UNIT)
   else if (key === 'HitPosition') config.hitPosition = (480 - Math.min(480, Math.max(240, number))) * UNIT
+  else if (key === 'BarlineHeight') config.barHeight = Number.isFinite(number) ? number : 1.2
   else if (key === 'LightPosition') config.lightPosition = (480 - number) * UNIT
   else if (key === 'ComboPosition') config.comboPosition = number * UNIT
   else if (key === 'ScorePosition') config.scorePosition = number * UNIT
@@ -357,6 +362,8 @@ async function build(skin: Skin, keys: number): Promise<StageLook> {
     keysUnderNotes: config.keysUnderNotes,
     stretchBody: (config.bodyStyle ?? (modern ? 3 : 0)) === 0,
     lineColour: css(config.colours.get('ColourColumnLine'), [255, 255, 255, 255], true),
+    barColour: css(config.colours.get('ColourBarline'), [255, 255, 255, 255], false),
+    barHeight: config.barHeight,
     judgementColour: css(config.colours.get('ColourJudgementLine'), [255, 255, 255, 255], false),
     lightFrame: 1000 / config.lightFramePerSecond,
     noteFrame: skin.framerate > 0 ? 1000 / skin.framerate : 1000 / noteFrames,

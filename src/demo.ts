@@ -93,7 +93,7 @@ export async function demoSets(): Promise<ChartSet[]> {
           backgroundFile: art ? 'bg.png' : undefined,
           od: 8,
           hp: 8,
-          scroll: [{ time: 0, beatLength: BEAT, velocity: 1, origin: 0, kiai: true }],
+          scroll: [{ time: 0, beatLength: BEAT, velocity: 1, origin: 0, kiai: true, meter: 4 }],
           notes,
           duration: notes.reduce((max, note) => Math.max(max, note.end ?? note.time), 0),
         }
