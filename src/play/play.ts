@@ -23,6 +23,7 @@ const RESUME_DELAY = 200
 const RESUME_COUNTDOWN = 2000
 const RESUME_COUNT = 3
 const FAIL_LENGTH = 2500
+const LEAVE = 200
 const GAUGE = 300
 const INK = '#111'
 const STAGE = '#000'
@@ -814,7 +815,13 @@ export async function play(
     function act(name: string | undefined) {
       if (name === 'continue') resume()
       else if (name === 'retry') finish('retry')
-      else if (name === 'quit') finish(null)
+      else if (name === 'quit') leave()
+    }
+
+    function leave() {
+      document.body.classList.add('leaving')
+      window.setTimeout(() => document.body.classList.remove('leaving'), LEAVE)
+      finish(null)
     }
 
     function click(event: MouseEvent) {
@@ -834,7 +841,7 @@ export async function play(
         else if (event.repeat) return
         else if (phase === 'paused') resume()
         else if (phase === 'failing') failed()
-        else if (phase === 'failed') finish(null)
+        else if (phase === 'failed') leave()
         else pause()
         return
       }
