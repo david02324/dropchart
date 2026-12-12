@@ -66,6 +66,7 @@ src/rules/osu.ts     osu!mania 규칙 (판정 범위·롱노트·점수·랭크)
 src/rules/osu-stars.ts osu!mania 별점 계산 (lazer 난이도 계산기, 공식 값과 대조 검증)
 src/skin.ts          osu!mania 스킨(`.osk`): `skin.ini` 의 `[Mania]` 해석, 이미지·애니메이션 프레임 찾기, IndexedDB `skins` 저장·선택·삭제
 src/library.ts       보관함 (IndexedDB `dropchart`/`files`): 넣은 파일을 원본 바이트 그대로 저장·복원·삭제, 사용량 조회
+src/backup.ts        백업 파일(`.dcb`) 내보내기·읽기·덮어쓰기 복원
 src/scores.ts        플레이 기록 (IndexedDB `scores`): 판마다 한 건 저장, 채보별 최고 기록·플레이 횟수 조회
 src/install.ts       PWA: 설치 버튼(`beforeinstallprompt`), 서비스 워커 등록(빌드에서만)
 src/skins.ts         스킨 화면 (목록에서 선택·삭제)
@@ -103,6 +104,7 @@ src/style.css
 - 오른쪽 위 `Settings` 를 누르면 왼쪽 호가 가운데로 와서 설정 화면이 된다(Esc·`Back` 으로 닫음). 항목: 음량, 스크롤 속도(1~40, 기본 8), 판정선 높이(화면 아래에서 8~45%, 기본 29% = 1080 기준 315px), 오디오 오프셋(±200ms, 양수면 노트가 늦게 온다), 배경 영상, 키 수별 키 배치.
 - 오른쪽 위 `Add files` 를 누르면 같은 식으로 원이 가운데로 와서 파일 추가 화면이 된다: 지원 포맷, 파일이 기기 밖으로 안 나간다는 안내, `Select files` 버튼. 곡이 들어오면 닫히고 그 곡이 선택된다.
 - 끝까지 친 판은 기록으로 남는다(점수·정확도·최대 콤보·랭크·판정 수·시각). 채보는 `.osu` 파일 내용의 해시(`Chart.hash`)로 구분해서, 파일을 지웠다 다시 넣어도 기록이 이어진다. 곡 정보 마지막 줄에 최고 기록과 플레이 횟수(`BEST S / 934,567 / 97.12% / 2 PLAYS`), 난이도 칩에 최고 랭크, 결과 화면에 `First play`·`New best / was …`·`Best …`. Esc 로 중단한 판과 자동 재생은 남기지 않는다.
+- 백업: 설정 화면 `Backup` 줄의 `Export` 는 보관함 파일·플레이 기록·스킨·설정을 한 파일(`20261213-153045.dcb`, 내용은 무압축 zip: `manifest.json`·`settings.json`·`scores.json`·`files/N`·`skins/N`)로 내려받는다. `Import` 는 파일을 고르면 먼저 읽어서 개수를 보여 주고 버튼이 `Replace everything` 으로 바뀌며, 한 번 더 눌러야 기존 것을 전부 지우고 덮어쓴 뒤 새로 고친다(세 저장소를 한 트랜잭션으로 바꿔서 실패하면 아무것도 안 바뀐다). 저장 id 가 바뀌므로 설정 안의 스킨·마지막 곡 id 를 새 id 로 고쳐 쓴다. 이번 세션에만 남은 곡·스킨과 기본 수록 곡은 백업에 안 들어간다. 파일 전체를 메모리에 올리므로 아주 큰 보관함(수 GB)은 실패할 수 있다.
 - 검색·공유용 메타: `index.html` 에 설명·canonical·Open Graph·Twitter 카드·JSON-LD(`WebApplication`), `public/og.png`(1200x630 자체 제작 공유 이미지), `public/robots.txt`, `public/sitemap.xml`. 주소는 `https://dropchart.duckdns.org/` 로 박혀 있어서 도메인이 바뀌면 이 네 곳을 같이 고친다. 제목에는 다른 게임 이름을 쓰지 않고, 설명에만 호환 포맷으로 적는다.
 - PWA 로 설치할 수 있다: `public/manifest.webmanifest`, 아이콘 `public/icons/`(자체 제작: 원과 작은 사각형), 서비스 워커 `public/sw.js`(같은 출처 GET 을 캐시, 페이지 이동은 네트워크 우선·나머지는 캐시 우선 후 뒤에서 갱신). 한 번 연 뒤에는 오프라인에서도 열린다. 설치한 앱으로 열리면 창을 내용 기준 1920x1080 으로 맞추고 화면 가운데에 둔다(화면이 더 작으면 화면 크기까지). 오른쪽 위 `Install` 은 브라우저가 설치 가능하다고 알릴 때만 보인다(Chrome·Edge). 서비스 워커는 개발 서버에서는 등록하지 않는다.
 - osu!mania 스킨(`.osk`)을 `Add files` 나 드롭으로 넣으면 그 스킨으로 플레이 필드를 그린다(해석 규칙은 lazer 의 legacy 스킨 처리와 같다). 지원: 노트·롱노트 머리/몸통/꼬리(늘이기·반복), 키 이미지(뗌/누름), 키 수별 줄 폭·간격·줄 색·선 굵기·판정선 높이, 스테이지 좌우·하단·힌트 이미지, 줄 빛(`StageLight`), 타격 빛(`LightingN`/`LightingL`, 프레임 애니메이션), 판정 이미지, 콤보 숫자(`ComboPrefix`), `@2x`. 스킨에 없는 요소는 흰 사각형·글자로 대신 그린다. 스킨이 켜져 있으면 줄 폭과 판정선 높이는 스킨 값을 따른다(설정의 판정선 높이는 기본 화면에만). 점수·곡 정보 HUD 는 스킨과 무관하게 자체 화면. 오른쪽 위 `Skins` 를 누르면 원이 가운데로 와서 스킨 목록이 뜬다: 눌러서 고르고(고른 줄은 검게 채움), 줄마다 `Remove`(두 번 눌러 삭제), `Add skin`. 스킨을 넣으면 이 화면으로 온다. 같은 파일(이름+크기)은 두 번 안 들어간다. 설정의 `Skin` 줄은 지금 스킨 이름을 보여 주고 누르면 이 화면으로 간다.

@@ -77,6 +77,33 @@ export async function forgetFile(id: number): Promise<void> {
   }
 }
 
+export function replaceAll(
+  files: { name: string; bytes: Uint8Array; added: number }[],
+  scores: unknown[],
+  skins: { name: string; bytes: Uint8Array }[],
+): Promise<{ files: number[]; skins: number[] }> {
+  return open().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const transaction = db.transaction([STORE, 'scores', 'skins'], 'readwrite')
+        const ids = { files: [] as number[], skins: [] as number[] }
+        for (const name of [STORE, 'scores', 'skins']) transaction.objectStore(name).clear()
+        files.forEach((file, at) => {
+          const request = transaction.objectStore(STORE).add(file)
+          request.onsuccess = () => (ids.files[at] = Number(request.result))
+        })
+        for (const score of scores) transaction.objectStore('scores').add(score)
+        skins.forEach((skin, at) => {
+          const request = transaction.objectStore('skins').add(skin)
+          request.onsuccess = () => (ids.skins[at] = Number(request.result))
+        })
+        transaction.oncomplete = () => resolve(ids)
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      }),
+  )
+}
+
 export interface Usage {
   used: number
   quota: number

@@ -1,6 +1,7 @@
 import { byId, el } from './dom.ts'
 import { keyLabel, layoutFor } from './play/keys.ts'
 import { applyVolume } from './preview.ts'
+import { exportAll, readBackup, restore, type Backup } from './backup.ts'
 import { usage } from './library.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { bindingFor, save, settings } from './settings.ts'
@@ -134,6 +135,70 @@ export function startOptions() {
         : 'Charts you add are kept in this browser, but it may clear them when disk space runs low.'
   }
 
+  const exporter = el('button', 'add meta', 'Export')
+  const importer = el('button', 'add meta', 'Import')
+  const backupNote = el('p', 'meta option-note', '')
+  const backupRow = el('div', 'option-keys')
+  const chooser = document.createElement('input')
+  chooser.type = 'file'
+  chooser.accept = '.dcb'
+  chooser.hidden = true
+  exporter.setAttribute('type', 'button')
+  importer.setAttribute('type', 'button')
+  backupRow.append(exporter, importer, chooser)
+  let pending: Backup | undefined
+  let busy = false
+  const several = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+  const summary = (files: number, scores: number, skins: number) => `${several(files, 'chart file')}, ${several(scores, 'play')}, ${several(skins, 'skin')}`
+  function resetBackup(note: string) {
+    pending = undefined
+    importer.textContent = 'Import'
+    backupNote.textContent = note
+  }
+  exporter.addEventListener('click', async () => {
+    if (busy) return
+    busy = true
+    resetBackup('Packing...')
+    try {
+      const done = await exportAll()
+      resetBackup(`Exported ${summary(done.files, done.scores, done.skins)} and your settings.`)
+    } catch {
+      resetBackup('Export failed.')
+    }
+    busy = false
+  })
+  importer.addEventListener('click', async () => {
+    if (busy) return
+    if (!pending) {
+      chooser.value = ''
+      chooser.click()
+      return
+    }
+    busy = true
+    backupNote.textContent = 'Restoring...'
+    try {
+      await restore(pending)
+      location.reload()
+    } catch {
+      resetBackup('Import failed. Nothing was changed.')
+      busy = false
+    }
+  })
+  chooser.addEventListener('change', async () => {
+    const file = chooser.files?.[0]
+    if (!file || busy) return
+    busy = true
+    resetBackup('Reading...')
+    try {
+      pending = await readBackup(file)
+      importer.textContent = 'Replace everything'
+      backupNote.textContent = `${file.name}: ${summary(pending.manifest.files.length, pending.scores.length, pending.manifest.skins.length)}. Replaces everything here.`
+    } catch {
+      resetBackup('That file is not a Dropchart backup.')
+    }
+    busy = false
+  })
+
   root.append(
     el('h2', '', 'Settings'),
     row('Volume', volume.input, volume.value),
@@ -149,6 +214,8 @@ export function startOptions() {
     el('p', 'meta option-note', 'Click a key, then press the new one. Esc back'),
     row('Library', library),
     libraryNote,
+    row('Backup', backupRow),
+    backupNote,
   )
   paintKeys()
 
@@ -158,6 +225,7 @@ export function startOptions() {
     waiting = -1
     paintKeys()
     if (on) void showLibrary()
+    if (!busy) resetBackup('')
     paintSkins()
     toggle.blur()
   })
