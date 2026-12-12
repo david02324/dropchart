@@ -104,6 +104,9 @@ export async function play(
   let comboAt = -Infinity
   let comboWas = 0
   let judgeTier = ''
+  let fps = 0
+  let fpsFrames = 0
+  let fpsFrom = performance.now()
   let judgeText = ''
   let judgeAt = -Infinity
   let width = 0
@@ -630,6 +633,7 @@ export async function play(
   function hud(time: number) {
     const score = String(session.score).padStart(7, '0')
     const lines = [`${chart.title} / ${chart.version}`.toUpperCase(), auto ? 'AUTOPLAY  ESC QUIT' : 'ESC PAUSE']
+    if (fps > 0) lines.push(`${fps} FPS`)
     if (notice) lines.push(notice)
     ctx.textBaseline = 'alphabetic'
     const ink = look ? STAGE_INK : INK
@@ -831,6 +835,12 @@ export async function play(
     }
 
     function tick(now: number) {
+      fpsFrames++
+      if (now - fpsFrom >= 500) {
+        fps = Math.round((fpsFrames * 1000) / (now - fpsFrom))
+        fpsFrames = 0
+        fpsFrom = now
+      }
       const time = songTime(now)
       if (halted) {
         draw(time)
