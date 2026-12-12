@@ -34,11 +34,21 @@
         <div id="empty" class="info empty-info">
           <h2>No charts yet</h2>
           <p class="lede">Drop chart files anywhere on this page. They stay on your device.</p>
-          <label class="pick" for="file"><span>Choose files</span></label>
+          <label class="pick" for="file"><span>Select files</span></label>
           <p class="formats">Supported now: .osz / .osu (osu!mania)</p>
         </div>
         <ul id="wheel" class="wheel"></ul>
         <div id="options" class="options"></div>
+        <div id="adder" class="options adder">
+          <h2>Add files</h2>
+          <p class="lede">Drop chart files anywhere on this page, or select them here.</p>
+          <label class="pick" for="file"><span>Select files</span></label>
+          <p class="meta adder-notes">Supported now: .osz / .osu (osu!mania)
+Files stay on this device. Nothing is uploaded.
+Added charts stay in this browser until removed.</p>
+          <p class="status" role="status"></p>
+          <p class="meta option-note">Esc back</p>
+        </div>
         <main id="landing" class="title">
           <h1>Dropchart</h1>
           <button id="start" class="start meta" type="button">Click to start</button>
@@ -50,7 +60,7 @@
         <span class="select-tools">
           <span id="count" class="meta"></span>
           <button id="settings-toggle" class="add meta" type="button">Settings</button>
-          <label class="add meta" for="file">Add files</label>
+          <button id="add-toggle" class="add meta" type="button">Add files</button>
         </span>
       </div>
       <div class="select-foot">

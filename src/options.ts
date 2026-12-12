@@ -2,6 +2,7 @@ import { byId, el } from './dom.ts'
 import { keyLabel, layoutFor } from './play/keys.ts'
 import { applyVolume } from './preview.ts'
 import { usage } from './library.ts'
+import { definePanel, openPanel, showPanel } from './panel.ts'
 import { bindingFor, save, settings } from './settings.ts'
 
 const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -127,22 +128,20 @@ export function startOptions() {
   )
   paintKeys()
 
-  function open(on: boolean) {
-    document.body.classList.toggle('settings', on)
+  definePanel('settings', (on) => {
     toggle.textContent = on ? 'Back' : 'Settings'
     root.inert = !on
     waiting = -1
     paintKeys()
     if (on) void showLibrary()
     toggle.blur()
-  }
-  root.inert = true
-  toggle.addEventListener('click', () => open(!document.body.classList.contains('settings')))
+  })
+  toggle.addEventListener('click', () => showPanel(openPanel() === 'settings' ? '' : 'settings'))
 
   window.addEventListener(
     'keydown',
     (event) => {
-      if (!document.body.classList.contains('settings')) return
+      if (openPanel() !== 'settings') return
       if (waiting >= 0) {
         event.preventDefault()
         event.stopImmediatePropagation()
@@ -160,7 +159,7 @@ export function startOptions() {
       }
       if (event.code === 'Escape') {
         event.stopImmediatePropagation()
-        open(false)
+        showPanel('')
       }
     },
     true,

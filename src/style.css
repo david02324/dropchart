@@ -230,7 +230,8 @@ body {
   pointer-events: none;
 }
 
-.library.settings .disc {
+.library.settings .disc,
+.library.adding .disc {
   left: 50%;
   width: calc(88 * var(--u));
   height: calc(88 * var(--u));
@@ -239,7 +240,10 @@ body {
 
 body.library.settings .stage .info,
 body.library.settings .stage .wheel,
-body.library.settings .select-foot {
+body.library.settings .select-foot,
+body.library.adding .stage .info,
+body.library.adding .stage .wheel,
+body.library.adding .select-foot {
   opacity: 0;
   pointer-events: none;
   transition-delay: 0ms;
@@ -259,10 +263,26 @@ body.library.settings .select-foot {
   transition: opacity 320ms ease;
 }
 
-.settings .options {
+.settings .options:not(.adder),
+.adding .adder {
   opacity: 1;
   pointer-events: auto;
   transition-delay: 420ms;
+}
+
+.adder {
+  align-items: flex-start;
+  gap: calc(2.6 * var(--u));
+}
+
+.adder-notes {
+  margin: 0;
+  line-height: 1.9;
+  white-space: pre-line;
+}
+
+.adder .status {
+  margin: 0;
 }
 
 .options h2 {

@@ -1,6 +1,7 @@
 import { byId, say } from './dom.ts'
 import { collect, importBytes } from './import.ts'
 import { known, storeFile, storedFile, storedIds } from './library.ts'
+import { definePanel, openPanel, showPanel } from './panel.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
 import { settings } from './settings.ts'
 
@@ -26,6 +27,7 @@ async function take(files: Iterable<File>) {
       set.mark = mark
       set.stored = await storeFile(file.name, data)
       addSet(set)
+      showPanel('')
       if (set.stored === undefined) say('Imported for this session only. The browser would not save it.')
       else say(set.skipped ? `Imported. ${set.skipped} non-mania difficulties skipped.` : 'Imported.')
     } catch (error) {
@@ -33,6 +35,28 @@ async function take(files: Iterable<File>) {
     }
   }
 }
+
+const adder = byId('adder')
+const addToggle = byId('add-toggle')
+
+definePanel('adding', (on) => {
+  adder.inert = !on
+  addToggle.textContent = on ? 'Back' : 'Add files'
+  addToggle.blur()
+  if (on) say('')
+})
+
+addToggle.addEventListener('click', () => showPanel(openPanel() === 'adding' ? '' : 'adding'))
+
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (openPanel() !== 'adding' || event.code !== 'Escape') return
+    event.stopImmediatePropagation()
+    showPanel('')
+  },
+  true,
+)
 
 let depth = 0
 

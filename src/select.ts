@@ -1,6 +1,7 @@
 import type { Chart, ChartSet } from './chart.ts'
 import { byId, el, say } from './dom.ts'
 import { forgetFile, known } from './library.ts'
+import { openPanel } from './panel.ts'
 import { play } from './play/play.ts'
 import { commonBeatLength } from './play/scroll.ts'
 import { preview, stopPreview } from './preview.ts'
@@ -223,7 +224,7 @@ function songRow(set: ChartSet): HTMLElement {
 }
 
 function started(): boolean {
-  return document.body.classList.contains('library') && !document.body.classList.contains('settings')
+  return document.body.classList.contains('library') && !openPanel()
 }
 
 export function enter() {
