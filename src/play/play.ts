@@ -76,7 +76,12 @@ export async function play(
   video: boolean,
   retries: number,
 ): Promise<Session | 'retry' | null> {
-  const layout = bindingFor(layoutId(chart))
+  const binding = bindingFor(layoutId(chart))
+  const layout = binding?.slice(0, chart.keys)
+  const spare = chart.scratch ? binding?.[chart.keys] : undefined
+  const modified = binding?.some((code) => /^(Control|Alt)/.test(code)) ?? false
+  const pressed = new Set<string>()
+  const laneOf = (code: string) => (code === spare ? 0 : (layout?.indexOf(code) ?? -1))
   const TIME_RANGE = TIME_RANGE_BASE / settings.speed
   if (!layout) throw new Error(`No key layout for ${chart.keys}K yet`)
   const keyed = chart.format === 'bms'
@@ -457,7 +462,7 @@ export async function play(
         ctx.fillRect(x + 3, hitY + 8, widths[lane] - 5, 40)
       }
       ctx.fillStyle = held[lane] ? PAPER : MUTE
-      ctx.fillText(keyLabel(layout![lane]), x + widths[lane] / 2, hitY + 28)
+      ctx.fillText(lane === 0 && spare ? `${keyLabel(layout![0])} ${keyLabel(spare)}` : keyLabel(layout![lane]), x + widths[lane] / 2, hitY + 28)
     }
 
     const centre = left + fieldWidth / 2
@@ -975,11 +980,12 @@ export async function play(
         event.preventDefault()
         return
       }
-      const lane = layout!.indexOf(event.code)
-      if (lane < 0 || event.metaKey || event.ctrlKey || event.altKey) return
+      const lane = laneOf(event.code)
+      if (lane < 0 || event.metaKey || ((event.ctrlKey || event.altKey) && !modified)) return
       event.preventDefault()
-      if (event.repeat || auto || held[lane] || phase !== 'play') return
+      if (event.repeat || auto || pressed.has(event.code) || phase !== 'play') return
       const time = eventTime(event)
+      pressed.add(event.code)
       held[lane] = true
       session.advance(time)
       sound(lane)
@@ -987,8 +993,9 @@ export async function play(
     }
 
     function up(event: KeyboardEvent) {
-      const lane = layout!.indexOf(event.code)
-      if (lane < 0 || auto || !held[lane]) return
+      const lane = laneOf(event.code)
+      if (lane < 0 || auto || !pressed.delete(event.code)) return
+      if ([...pressed].some((code) => laneOf(code) === lane)) return
       const time = eventTime(event)
       held[lane] = false
       session.advance(time)
@@ -998,6 +1005,7 @@ export async function play(
     function drop() {
       if (auto) return
       const time = songTime(performance.now())
+      pressed.clear()
       held.forEach((isHeld, lane) => {
         if (isHeld) session.release(lane, time)
         held[lane] = false

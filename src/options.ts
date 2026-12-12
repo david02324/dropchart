@@ -90,7 +90,7 @@ export function startOptions() {
   picker.append(fewer, countLabel, more, reset)
 
   function paintKeys() {
-    countLabel.textContent = typeof count === 'string' ? `${count[0]}K + scratch` : `${count}K`
+    countLabel.textContent = typeof count === 'string' ? `${count[0]}K + scratch (first and last)` : `${count}K`
     const binding = bindingFor(count) ?? []
     slots.replaceChildren(
       ...binding.map((code, lane) => {
