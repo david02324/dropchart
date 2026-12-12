@@ -7,6 +7,8 @@ export interface StoredFile {
   bytes: Uint8Array
 }
 
+export const known = new Set<string>()
+
 let opening: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {

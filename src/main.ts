@@ -1,12 +1,10 @@
 import { byId, say } from './dom.ts'
 import { collect, importBytes } from './import.ts'
-import { storeFile, storedFiles } from './library.ts'
+import { known, storeFile, storedFiles } from './library.ts'
 import { addSet, enter, go } from './select.ts'
 
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
-
-const known = new Set<string>()
 
 async function take(files: Iterable<File>) {
   for (const file of files) {
@@ -24,6 +22,7 @@ async function take(files: Iterable<File>) {
         continue
       }
       known.add(mark)
+      set.mark = mark
       set.stored = await storeFile(file.name, data)
       addSet(set)
       if (set.stored === undefined) say('Imported for this session only. The browser would not save it.')
@@ -95,7 +94,8 @@ async function loadStored() {
     try {
       const set = await importBytes(file.name, file.bytes)
       if (set.charts.length === 0) continue
-      known.add(`${file.name}/${file.bytes.length}`)
+      set.mark = `${file.name}/${file.bytes.length}`
+      known.add(set.mark)
       set.stored = file.id
       addSet(set, true, false)
     } catch {

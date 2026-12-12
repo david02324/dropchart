@@ -1,6 +1,6 @@
 import type { Chart, ChartSet } from './chart.ts'
 import { byId, el, say } from './dom.ts'
-import { forgetFile } from './library.ts'
+import { forgetFile, known } from './library.ts'
 import { play } from './play/play.ts'
 import { commonBeatLength } from './play/scroll.ts'
 import { preview, stopPreview } from './preview.ts'
@@ -273,6 +273,7 @@ removeButton.addEventListener('click', () => {
     return
   }
   if (entry.set.stored !== undefined) void forgetFile(entry.set.stored)
+  if (entry.set.mark) known.delete(entry.set.mark)
   for (const url of entry.art.values()) URL.revokeObjectURL(url)
   entries.splice(index, 1)
   entry.node.style.opacity = '0'
