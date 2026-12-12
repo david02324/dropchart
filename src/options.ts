@@ -1,6 +1,7 @@
 import { byId, el } from './dom.ts'
 import { keyLabel, layoutFor } from './play/keys.ts'
 import { applyVolume } from './preview.ts'
+import { usage } from './library.ts'
 import { bindingFor, save, settings } from './settings.ts'
 
 const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -97,6 +98,20 @@ export function startOptions() {
     paintKeys()
   })
 
+  const library = el('span', 'meta option-wide', '')
+  const libraryNote = el('p', 'meta option-note', '')
+  const size = (bytes: number) =>
+    bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : `${Math.round(bytes / 2 ** 20)} MB`
+  async function showLibrary() {
+    const now = await usage()
+    library.textContent = now ? `${size(now.used)} of ${size(now.quota)}` : 'Not available'
+    libraryNote.textContent = !now
+      ? 'This browser cannot keep your charts between visits.'
+      : now.persistent
+        ? 'Charts you add are kept in this browser.'
+        : 'Charts you add are kept in this browser, but it may clear them when disk space runs low.'
+  }
+
   root.append(
     el('h2', '', 'Settings'),
     row('Volume', volume.input, volume.value),
@@ -107,6 +122,8 @@ export function startOptions() {
     row('Keys', picker),
     slots,
     el('p', 'meta option-note', 'Click a key, then press the new one. Esc back'),
+    row('Library', library),
+    libraryNote,
   )
   paintKeys()
 
@@ -116,6 +133,7 @@ export function startOptions() {
     root.inert = !on
     waiting = -1
     paintKeys()
+    if (on) void showLibrary()
     toggle.blur()
   }
   root.inert = true

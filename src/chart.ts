@@ -37,5 +37,7 @@ export interface ChartSet {
   source: string
   charts: Chart[]
   skipped: number
+  stored?: number
+  bundled?: boolean
   files: Map<string, Uint8Array>
 }

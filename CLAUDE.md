@@ -36,7 +36,7 @@ White & Black. 밝은 회백 바탕(`#f5f5f5`), 거의 검은 글자(`#111`), 1p
 - Vite + TypeScript, 프레임워크 없음(DOM 직접)
 - 플레이 화면은 Canvas 2D, 시계는 Web Audio(`AudioContext.currentTime`)
 - `fflate` 로 압축 풀기
-- 보관함은 IndexedDB (아직 없음)
+- 보관함은 IndexedDB (`src/library.ts`)
 
 ```
 npm run dev      # 개발 서버
@@ -62,6 +62,7 @@ src/result.ts        결과 화면
 src/rules/ruleset.ts 게임별 규칙 인터페이스 (Ruleset·Session)
 src/rules/osu.ts     osu!mania 규칙 (판정 범위·롱노트·점수·랭크)
 src/rules/osu-stars.ts osu!mania 별점 계산 (lazer 난이도 계산기, 공식 값과 대조 검증)
+src/library.ts       보관함 (IndexedDB `dropchart`/`files`): 넣은 파일을 원본 바이트 그대로 저장·복원·삭제, 사용량 조회
 src/dom.ts           DOM 헬퍼
 src/import.ts        파일 → ChartSet (압축 풀기, 포맷 분기)
 src/chart.ts         Chart·Note·ScrollPoint·ChartSet 타입 (시간은 ms, lane 은 0부터)
@@ -89,13 +90,12 @@ src/style.css
 - 오른쪽 위 `Settings` 를 누르면 왼쪽 호가 가운데로 와서 설정 화면이 된다(Esc·`Back` 으로 닫음). 항목: 음량, 스크롤 속도(1~40, 기본 8), 오디오 오프셋(±200ms, 양수면 노트가 늦게 온다), 배경 영상, 키 수별 키 배치.
 - 체력 게이지·실패, 일시정지는 아직 없다.
 - 좁은 화면(모바일) 배치는 없다.
-- 새로 고치면 목록이 사라진다.
+- 넣은 파일은 보관함에 원본 그대로 저장되고, 시작할 때 다시 파싱해 목록을 채운다(파서가 바뀌어도 재import 불필요). 같은 파일(이름+크기)은 두 번 안 들어간다. 곡 정보의 `Remove` 를 두 번 누르면 지운다(기본 수록 곡은 못 지움). 첫 저장 때 영구 저장을 요청하고, 설정 화면에 사용량과 브라우저가 지울 수 있는지 적는다. 저장에 실패하면 그 곡은 이번 세션에만 남는다.
 
 ## 다음 할 일
 
 1. osu!mania 마무리: 체력 게이지·실패, 실제 `.osz` 로 검증
 2. 일시정지
-3. 보관함을 IndexedDB 에 저장
 4. 포맷 추가: `.sm`/`.ssc`, `.qua`
 5. 기본 수록 곡 늘리기 (지금 1곡)
 6. 배포

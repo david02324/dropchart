@@ -28,9 +28,8 @@ export function collect(source: string, entries: Iterable<[string, Uint8Array]>)
   return { id: crypto.randomUUID(), source, charts, skipped, files }
 }
 
-export async function importFile(file: File): Promise<ChartSet> {
-  const data = new Uint8Array(await file.arrayBuffer())
-  if (ARCHIVE.test(file.name)) return collect(file.name, Object.entries(await extract(data)))
-  if (OSU.test(file.name)) return collect(file.name, [[file.name, data]])
-  throw new Error(`Unsupported file: ${file.name}`)
+export async function importBytes(name: string, data: Uint8Array): Promise<ChartSet> {
+  if (ARCHIVE.test(name)) return collect(name, Object.entries(await extract(data)))
+  if (OSU.test(name)) return collect(name, [[name, data]])
+  throw new Error(`Unsupported file: ${name}`)
 }

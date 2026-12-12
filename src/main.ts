@@ -1,21 +1,33 @@
 import { byId, say } from './dom.ts'
-import { collect, importFile } from './import.ts'
+import { collect, importBytes } from './import.ts'
+import { storeFile, storedFiles } from './library.ts'
 import { addSet, enter, go } from './select.ts'
 
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
 
+const known = new Set<string>()
+
 async function take(files: Iterable<File>) {
   for (const file of files) {
     say(`Reading ${file.name}`)
     try {
-      const set = await importFile(file)
+      const data = new Uint8Array(await file.arrayBuffer())
+      const mark = `${file.name}/${data.length}`
+      if (known.has(mark)) {
+        say(`${file.name} is already in the library`)
+        continue
+      }
+      const set = await importBytes(file.name, data)
       if (set.charts.length === 0) {
         say(`No osu!mania charts in ${file.name}`)
         continue
       }
+      known.add(mark)
+      set.stored = await storeFile(file.name, data)
       addSet(set)
-      say(set.skipped ? `Imported. ${set.skipped} non-mania difficulties skipped.` : 'Imported.')
+      if (set.stored === undefined) say('Imported for this session only. The browser would not save it.')
+      else say(set.skipped ? `Imported. ${set.skipped} non-mania difficulties skipped.` : 'Imported.')
     } catch (error) {
       say(error instanceof Error ? error.message : `Could not read ${file.name}`)
     }
@@ -70,6 +82,7 @@ async function loadBundled() {
         }),
       )
       const set = collect(name, loaded)
+      set.bundled = true
       if (set.charts.length > 0) addSet(set, true)
     } catch {
       continue
@@ -77,7 +90,21 @@ async function loadBundled() {
   }
 }
 
-void loadBundled()
+async function loadStored() {
+  for (const file of await storedFiles()) {
+    try {
+      const set = await importBytes(file.name, file.bytes)
+      if (set.charts.length === 0) continue
+      known.add(`${file.name}/${file.bytes.length}`)
+      set.stored = file.id
+      addSet(set, true, false)
+    } catch {
+      continue
+    }
+  }
+}
+
+void loadBundled().then(loadStored)
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
   void import('./demo.ts').then(async ({ demoSets }) => {

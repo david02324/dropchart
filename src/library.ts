@@ -1,0 +1,80 @@
+const NAME = 'dropchart'
+const STORE = 'files'
+
+export interface StoredFile {
+  id: number
+  name: string
+  bytes: Uint8Array
+}
+
+let opening: Promise<IDBDatabase> | undefined
+
+function open(): Promise<IDBDatabase> {
+  opening ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open(NAME, 1)
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true })
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+  return opening
+}
+
+function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return open().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const transaction = db.transaction(STORE, mode)
+        const request = work(transaction.objectStore(STORE))
+        transaction.oncomplete = () => resolve(request.result)
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      }),
+  )
+}
+
+export async function storeFile(name: string, bytes: Uint8Array): Promise<number | undefined> {
+  try {
+    void navigator.storage?.persist?.()
+    const id = await run('readwrite', (store) => store.add({ name, bytes, added: Date.now() }))
+    return Number(id)
+  } catch {
+    return undefined
+  }
+}
+
+export async function storedFiles(): Promise<StoredFile[]> {
+  try {
+    return (await run('readonly', (store) => store.getAll())) as StoredFile[]
+  } catch {
+    return []
+  }
+}
+
+export async function forgetFile(id: number): Promise<void> {
+  try {
+    await run('readwrite', (store) => store.delete(id))
+  } catch {
+    return
+  }
+}
+
+export interface Usage {
+  used: number
+  quota: number
+  persistent: boolean
+}
+
+export async function usage(): Promise<Usage | undefined> {
+  try {
+    const estimate = await navigator.storage.estimate()
+    return {
+      used: estimate.usage ?? 0,
+      quota: estimate.quota ?? 0,
+      persistent: await navigator.storage.persisted(),
+    }
+  } catch {
+    return undefined
+  }
+}

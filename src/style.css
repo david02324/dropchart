@@ -289,6 +289,11 @@ body.library.settings .select-foot {
   justify-self: start;
 }
 
+.option-wide {
+  color: var(--ink);
+  grid-column: 2 / 4;
+}
+
 .option-keys {
   display: flex;
   align-items: baseline;
@@ -469,6 +474,16 @@ body.library.settings .select-foot {
 .diff span {
   margin-left: 8px;
   opacity: 0.6;
+}
+
+.remove {
+  align-self: flex-start;
+  margin-top: calc(2 * var(--u));
+}
+
+.remove.gone {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .stats {

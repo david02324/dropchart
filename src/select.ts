@@ -1,5 +1,6 @@
 import type { Chart, ChartSet } from './chart.ts'
 import { byId, el, say } from './dom.ts'
+import { forgetFile } from './library.ts'
 import { play } from './play/play.ts'
 import { commonBeatLength } from './play/scroll.ts'
 import { preview, stopPreview } from './preview.ts'
@@ -111,6 +112,7 @@ function paint() {
   artist.textContent = chart.artist
   creator.textContent = chart.creator ? `Charted by ${chart.creator}` : ''
   if (!busy) preview(entry.set, chart)
+  showRemove()
   const holds = chart.notes.filter((note) => note.end !== undefined).length
   const taps = chart.notes.length - holds
   const length = chart.notes.length ? chart.duration - chart.notes[0].time : 0
@@ -230,7 +232,7 @@ function leave() {
   byId('landing').inert = false
 }
 
-export function addSet(set: ChartSet, stay = false) {
+export function addSet(set: ChartSet, stay = false, select = true) {
   for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
   set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
   const entry: Entry = { set, chart: 0, node: songRow(set), art: new Map() }
@@ -242,14 +244,51 @@ export function addSet(set: ChartSet, stay = false) {
   entries.push(entry)
   wheel.append(entry.node)
   count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
-  index = entries.length - 1
+  if (select || entries.length === 1) index = entries.length - 1
   document.body.classList.add('filled')
   byId('empty').inert = true
   if (!stay) enter()
   entry.node.getBoundingClientRect()
   layout()
-  refresh(entries.length > 1)
+  refresh(select && entries.length > 1)
 }
+
+const removeButton = byId('remove')
+let armed = false
+
+function showRemove() {
+  const entry = entries[index]
+  armed = false
+  removeButton.textContent = 'Remove'
+  removeButton.classList.toggle('gone', !entry || entry.set.bundled === true)
+}
+
+removeButton.addEventListener('click', () => {
+  const entry = entries[index]
+  removeButton.blur()
+  if (!entry || entry.set.bundled || busy) return
+  if (!armed) {
+    armed = true
+    removeButton.textContent = 'Click again to remove'
+    return
+  }
+  if (entry.set.stored !== undefined) void forgetFile(entry.set.stored)
+  for (const url of entry.art.values()) URL.revokeObjectURL(url)
+  entries.splice(index, 1)
+  entry.node.style.opacity = '0'
+  window.setTimeout(() => entry.node.remove(), 320)
+  index = Math.min(index, entries.length - 1)
+  count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
+  if (entries.length === 0) {
+    index = 0
+    stopPreview()
+    document.body.classList.remove('filled')
+    byId('empty').inert = false
+    return
+  }
+  layout()
+  refresh(true)
+})
 
 window.addEventListener('resize', layout)
 
