@@ -14,7 +14,9 @@ interface Spark {
   angle: number
   distance: number
   speed: number
-  length: number
+  size: number
+  turn: number
+  spin: number
   born: number
 }
 
@@ -74,7 +76,9 @@ export function startPulse() {
             angle: (Math.random() * 2 - 1) * SPREAD,
             distance: 0.6 + Math.random() * 1.2,
             speed: 5 + Math.random() * 9,
-            length: 0.8 + Math.random() * 1.6,
+            size: 0.5 + Math.random() * 1.1,
+            turn: Math.random() * Math.PI,
+            spin: (Math.random() * 2 - 1) * 1.6,
             born: now,
           })
         }
@@ -99,15 +103,14 @@ export function startPulse() {
         continue
       }
       const travelled = spark.speed * (1 - Math.pow(1 - age, 2)) * (LIFE / 1000) * 0.6
-      const from = (70 + spark.distance + travelled) * unit
-      const to = from + spark.length * unit
-      const cos = Math.cos(spark.angle)
-      const sin = Math.sin(spark.angle)
+      const reach = (70 + spark.distance + travelled) * unit
+      const side = spark.size * unit
       ctx.strokeStyle = `rgba(${INK}, ${(1 - age) * Math.min(1, age * 8)})`
-      ctx.beginPath()
-      ctx.moveTo(centreX + cos * from, centreY + sin * from)
-      ctx.lineTo(centreX + cos * to, centreY + sin * to)
-      ctx.stroke()
+      ctx.save()
+      ctx.translate(centreX + Math.cos(spark.angle) * reach, centreY + Math.sin(spark.angle) * reach)
+      ctx.rotate(spark.turn + spark.spin * age)
+      ctx.strokeRect(-side / 2, -side / 2, side, side)
+      ctx.restore()
     }
   }
   requestAnimationFrame(frame)
