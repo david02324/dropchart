@@ -9,7 +9,7 @@ import { startPulse } from './pulse.ts'
 import { showResult } from './result.ts'
 import { osuMania } from './rules/osu.ts'
 import type { Ruleset } from './rules/ruleset.ts'
-import { settings } from './settings.ts'
+import { save, settings } from './settings.ts'
 
 const MIME: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -111,7 +111,7 @@ function paint() {
   title.textContent = chart.title || entry.set.source
   artist.textContent = chart.artist
   creator.textContent = chart.creator ? `Charted by ${chart.creator}` : ''
-  if (!busy) preview(entry.set, chart)
+  if (!busy && !quiet) preview(entry.set, chart)
   showRemove()
   const holds = chart.notes.filter((note) => note.end !== undefined).length
   const taps = chart.notes.length - holds
@@ -170,6 +170,7 @@ function layout() {
 export function go(to: number) {
   const next = Math.min(entries.length - 1, Math.max(0, to))
   if (next === index) return
+  moved = true
   index = next
   layout()
   refresh(true)
@@ -193,6 +194,10 @@ async function begin() {
   const rules = RULES[chart.format]
   say('')
   stopPreview()
+  if (entry.set.mark) {
+    settings.last = { mark: entry.set.mark, version: chart.version }
+    save()
+  }
   try {
     const session = await play(entry.set, chart, rules, AUTO, settings.video)
     if (session) await showResult(chart, rules, session)
@@ -225,6 +230,26 @@ export function enter() {
   if (document.body.classList.contains('library')) return
   document.body.classList.add('library')
   byId('landing').inert = true
+}
+
+let quiet = false
+let moved = false
+
+export function hush() {
+  quiet = true
+}
+
+export function resume() {
+  quiet = false
+  const last = settings.last
+  const at = last ? entries.findIndex((entry) => entry.set.mark === last.mark) : -1
+  if (at >= 0 && !moved) {
+    index = at
+    const chart = entries[at].set.charts.findIndex((item) => item.version === last?.version)
+    if (chart >= 0) entries[at].chart = chart
+  }
+  layout()
+  refresh(false)
 }
 
 function leave() {

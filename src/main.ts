@@ -1,7 +1,8 @@
 import { byId, say } from './dom.ts'
 import { collect, importBytes } from './import.ts'
 import { known, storeFile, storedFiles } from './library.ts'
-import { addSet, enter, go } from './select.ts'
+import { addSet, enter, go, hush, resume } from './select.ts'
+import { settings } from './settings.ts'
 
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
@@ -82,6 +83,7 @@ async function loadBundled() {
       )
       const set = collect(name, loaded)
       set.bundled = true
+      set.mark = `bundled/${name}`
       if (set.charts.length > 0) addSet(set, true)
     } catch {
       continue
@@ -104,7 +106,8 @@ async function loadStored() {
   }
 }
 
-void loadBundled().then(loadStored)
+if (settings.last && !settings.last.mark.startsWith('bundled/')) hush()
+void loadBundled().then(loadStored).then(resume)
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
   void import('./demo.ts').then(async ({ demoSets }) => {
