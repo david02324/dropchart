@@ -187,7 +187,7 @@ body {
 .library .select-top,
 .library .select-foot,
 .library:not(.filled) .empty-info,
-.filled .info:not(.empty-info) {
+.library.filled .info:not(.empty-info) {
   opacity: 1;
   pointer-events: auto;
   transition-delay: 420ms;
