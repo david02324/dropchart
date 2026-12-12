@@ -5,7 +5,27 @@ interface InstallPrompt extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+const WIDTH = 1920
+const HEIGHT = 1080
+
+function sizeWindow() {
+  if (!window.matchMedia('(display-mode: standalone)').matches) return
+  const width = Math.min(screen.availWidth, WIDTH + window.outerWidth - window.innerWidth)
+  const height = Math.min(screen.availHeight, HEIGHT + window.outerHeight - window.innerHeight)
+  const origin = { availLeft: 0, availTop: 0, ...(screen as unknown as { availLeft?: number; availTop?: number }) }
+  try {
+    window.resizeTo(width, height)
+    window.moveTo(
+      origin.availLeft + Math.round((screen.availWidth - width) / 2),
+      origin.availTop + Math.round((screen.availHeight - height) / 2),
+    )
+  } catch {
+    return
+  }
+}
+
 export function startInstall() {
+  sizeWindow()
   const button = byId('install')
   let pending: InstallPrompt | undefined
 

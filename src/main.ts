@@ -89,10 +89,23 @@ function ready() {
   state.remove('loading')
 }
 
+let waking = 0
+
+function wake() {
+  if (state.contains('asleep')) waking = performance.now()
+}
+
+window.addEventListener('pointerdown', wake, true)
+window.addEventListener('keydown', wake, true)
+
 function advance() {
   if (state.contains('loading')) return
-  if (state.contains('asleep')) state.remove('asleep')
-  else enter()
+  if (state.contains('asleep') || performance.now() - waking < 1000) {
+    waking = 0
+    state.remove('asleep')
+    return
+  }
+  enter()
 }
 
 onPreview((now) => {
