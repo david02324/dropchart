@@ -1,6 +1,6 @@
 import { byId, say } from './dom.ts'
 import { collect, importBytes } from './import.ts'
-import { known, storeFile, storedFiles } from './library.ts'
+import { known, storeFile, storedFile, storedIds } from './library.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
 import { settings } from './settings.ts'
 
@@ -91,23 +91,31 @@ async function loadBundled() {
   }
 }
 
-async function loadStored() {
-  for (const file of await storedFiles()) {
-    try {
-      const set = await importBytes(file.name, file.bytes)
-      if (set.charts.length === 0) continue
-      set.mark = `${file.name}/${file.bytes.length}`
-      known.add(set.mark)
-      set.stored = file.id
-      addSet(set, true, false)
-    } catch {
-      continue
-    }
+async function restore(id: number) {
+  const file = await storedFile(id)
+  if (!file) return
+  try {
+    const set = await importBytes(file.name, file.bytes)
+    if (set.charts.length === 0) return
+    set.mark = `${file.name}/${file.bytes.length}`
+    known.add(set.mark)
+    set.stored = file.id
+    addSet(set, true, false)
+  } catch {
+    return
   }
 }
 
-if (settings.last && !settings.last.mark.startsWith('bundled/')) hush()
-void loadBundled().then(loadStored).then(resume)
+async function start() {
+  const first = settings.last?.stored
+  if (first !== undefined) hush()
+  await loadBundled()
+  if (first !== undefined) await restore(first)
+  resume()
+  for (const id of await storedIds()) if (id !== first) await restore(id)
+}
+
+void start()
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
   void import('./demo.ts').then(async ({ demoSets }) => {

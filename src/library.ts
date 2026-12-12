@@ -46,11 +46,19 @@ export async function storeFile(name: string, bytes: Uint8Array): Promise<number
   }
 }
 
-export async function storedFiles(): Promise<StoredFile[]> {
+export async function storedIds(): Promise<number[]> {
   try {
-    return (await run('readonly', (store) => store.getAll())) as StoredFile[]
+    return (await run('readonly', (store) => store.getAllKeys())) as number[]
   } catch {
     return []
+  }
+}
+
+export async function storedFile(id: number): Promise<StoredFile | undefined> {
+  try {
+    return (await run('readonly', (store) => store.get(id))) as StoredFile | undefined
+  } catch {
+    return undefined
   }
 }
 

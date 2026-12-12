@@ -195,7 +195,7 @@ async function begin() {
   say('')
   stopPreview()
   if (entry.set.mark) {
-    settings.last = { mark: entry.set.mark, version: chart.version }
+    settings.last = { mark: entry.set.mark, version: chart.version, stored: entry.set.stored }
     save()
   }
   try {
@@ -266,10 +266,17 @@ export function addSet(set: ChartSet, stay = false, select = true) {
     if (entries[index] === entry) void begin()
     else go(entries.indexOf(entry))
   })
-  entries.push(entry)
+  let at = entries.length
+  const id = set.stored
+  if (!select && id !== undefined) {
+    const later = entries.findIndex((other) => other.set.stored !== undefined && other.set.stored > id)
+    if (later >= 0) at = later
+  }
+  entries.splice(at, 0, entry)
   wheel.append(entry.node)
   count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
-  if (select || entries.length === 1) index = entries.length - 1
+  if (select || entries.length === 1) index = at
+  else if (at <= index) index += 1
   document.body.classList.add('filled')
   byId('empty').inert = true
   if (!stay) enter()

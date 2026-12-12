@@ -8,7 +8,7 @@ export interface Settings {
   speed: number
   offset: number
   keys: Record<string, string[]>
-  last?: { mark: string; version: string }
+  last?: { mark: string; version: string; stored?: number }
 }
 
 const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, keys: {} }
