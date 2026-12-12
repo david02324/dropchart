@@ -7,11 +7,12 @@ export interface Settings {
   volume: number
   speed: number
   offset: number
+  line: number
   keys: Record<string, string[]>
   last?: { mark: string; version: string; stored?: number }
 }
 
-const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, keys: {} }
+const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, line: 29, keys: {} }
 
 function load(): Settings {
   try {

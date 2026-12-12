@@ -47,6 +47,9 @@ export function startOptions() {
   const offset = slider(-200, 200, 1, settings.offset, (value) => `${value > 0 ? '+' : ''}${value} ms`, (value) => {
     settings.offset = value
   })
+  const line = slider(8, 45, 1, settings.line, (value) => `${value}%`, (value) => {
+    settings.line = value
+  })
   const video = el('button', 'add meta', '')
   video.setAttribute('type', 'button')
   const showVideo = () => {
@@ -117,6 +120,8 @@ export function startOptions() {
     el('h2', '', 'Settings'),
     row('Volume', volume.input, volume.value),
     row('Scroll speed', speed.input, speed.value),
+    row('Judgement line', line.input, line.value),
+    el('p', 'meta option-note', 'Height of the judgement line from the bottom of the screen.'),
     row('Audio offset', offset.input, offset.value),
     el('p', 'meta option-note', 'Hitting late? Raise the offset. Hitting early? Lower it.'),
     row('Background video', video),

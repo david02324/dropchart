@@ -130,7 +130,7 @@ export async function play(
     const left = Math.round((width - fieldWidth) / 2)
     const widths = layout!.map((_, lane) => COLUMN * scale * (lane === special ? 2 : 1))
     const starts = widths.map((_, lane) => left + widths.slice(0, lane).reduce((sum, value) => sum + value, 0))
-    const hitY = Math.round(height - Math.max(90, height * 0.14))
+    const hitY = Math.round(height - Math.max(70, (height * settings.line) / 100))
     const here = position(time)
     const yOf = (at: number) => hitY - ((position(at) - here) / TIME_RANGE) * hitY
 
