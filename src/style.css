@@ -529,8 +529,14 @@ body.library.leaving .select-foot {
   width: calc(46 * var(--u));
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: calc(3 * var(--u));
+  padding-top: calc(13 * var(--u));
+}
+
+.info.empty-info {
+  justify-content: center;
+  padding-top: 0;
 }
 
 .jacket,
@@ -545,6 +551,7 @@ body.library.leaving .select-foot {
 
 .jacket {
   position: relative;
+  flex: none;
   aspect-ratio: 16 / 9;
   border: 1px solid var(--line);
   background: var(--paper);
@@ -599,12 +606,18 @@ body.library.leaving .select-foot {
 }
 
 .diffs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  width: calc(40 * var(--u));
+  max-height: 105px;
   margin: calc(2.4 * var(--u)) 0 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink) transparent;
 }
 
 .diff {

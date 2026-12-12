@@ -141,6 +141,11 @@ function paint() {
       return chip
     }),
   )
+  const on = diffs.querySelector<HTMLElement>('.on')
+  if (on) {
+    if (on.offsetTop < diffs.scrollTop) diffs.scrollTop = on.offsetTop
+    else if (on.offsetTop + on.offsetHeight > diffs.scrollTop + diffs.clientHeight) diffs.scrollTop = on.offsetTop + on.offsetHeight - diffs.clientHeight
+  }
 }
 
 function refresh(fade: boolean) {
@@ -353,6 +358,14 @@ removeButton.addEventListener('click', () => {
 })
 
 window.addEventListener('resize', layout)
+
+diffs.addEventListener(
+  'wheel',
+  (event) => {
+    if (diffs.scrollHeight > diffs.clientHeight) event.stopPropagation()
+  },
+  { passive: true },
+)
 
 window.addEventListener('keydown', (event) => {
   if (busy || !started() || event.metaKey || event.ctrlKey || event.altKey) return
