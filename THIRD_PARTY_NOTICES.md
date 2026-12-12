@@ -35,7 +35,7 @@ THE SOFTWARE.
 - Licence: Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/)
 - Changes: converted from Ogg Vorbis to MP3. Files: `public/songs/null-function/audio.mp3`.
 
-The chart in `public/songs/null-function/chart.osu` was made for Dropchart.
+The chart in `public/songs/null-function/chart.osu` and the jacket image `jacket.png` (drawn from the track's loudness over time) were made for Dropchart.
 
 ## Fonts
 

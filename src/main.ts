@@ -155,7 +155,7 @@ async function loadBundled() {
   for (const name of BUNDLED) {
     try {
       const base = `${import.meta.env.BASE_URL}songs/${name}/`
-      const files = ['chart.osu', 'audio.mp3']
+      const files = ['chart.osu', 'audio.mp3', 'jacket.png']
       const loaded = await Promise.all(
         files.map(async (file): Promise<[string, Uint8Array]> => {
           const response = await fetch(base + file)
@@ -165,6 +165,7 @@ async function loadBundled() {
       )
       const set = collect(name, loaded)
       set.bundled = true
+      for (const chart of set.charts) chart.backgroundFile ??= 'jacket.png'
       set.mark = `bundled/${name}`
       if (set.charts.length > 0) addSet(set, true)
     } catch {
