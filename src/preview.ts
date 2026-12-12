@@ -15,6 +15,11 @@ let player: HTMLAudioElement | undefined
 let source: Chart | undefined
 let playing = ''
 let timer = 0
+let listener: (state: 'playing' | 'blocked') => void = () => undefined
+
+export function onPreview(next: (state: 'playing' | 'blocked') => void) {
+  listener = next
+}
 let context: AudioContext | undefined
 let analyser: AnalyserNode | undefined
 let wave = new Float32Array(0)
@@ -123,7 +128,9 @@ export function preview(set: ChartSet, chart: Chart) {
           if (player !== element) return Promise.resolve()
           wire(element)
           return element.play().then(() => {
-            if (player === element) fade(element, settings.volume)
+            if (player !== element) return
+            listener('playing')
+            fade(element, settings.volume)
           })
         }
         const unlock = () => {
@@ -132,6 +139,7 @@ export function preview(set: ChartSet, chart: Chart) {
           void begin().catch(() => undefined)
         }
         void begin().catch(() => {
+          listener('blocked')
           window.addEventListener('pointerdown', unlock, true)
           window.addEventListener('keydown', unlock, true)
         })

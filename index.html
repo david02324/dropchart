@@ -10,7 +10,7 @@
     />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
+  <body class="loading">
     <input id="file" type="file" accept=".osz,.osu,.zip" multiple hidden />
 
     <section id="select" class="select">
@@ -51,7 +51,11 @@ Added charts stay in this browser until removed.</p>
         </div>
         <main id="landing" class="title">
           <h1>Dropchart</h1>
-          <button id="start" class="start meta" type="button">Click to start</button>
+          <button id="start" class="start meta" type="button">
+            <span id="loading" class="when-loading">Loading</span>
+            <span class="when-asleep">Click for sound</span>
+            <span class="when-ready">Click to start</span>
+          </button>
           <p class="title-note meta">Web rhythm game chart player</p>
         </main>
       </div>

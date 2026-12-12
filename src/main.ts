@@ -1,6 +1,7 @@
 import { byId, say } from './dom.ts'
 import { collect, importBytes } from './import.ts'
 import { known, storeFile, storedFile, storedIds } from './library.ts'
+import { onPreview } from './preview.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
 import { loadScores } from './scores.ts'
@@ -81,10 +82,29 @@ window.addEventListener('drop', (event) => {
   if (event.dataTransfer?.files.length) void take([...event.dataTransfer.files])
 })
 
-byId('landing').addEventListener('click', enter)
+const state = document.body.classList
+
+function ready() {
+  state.remove('loading')
+}
+
+function advance() {
+  if (state.contains('loading')) return
+  if (state.contains('asleep')) state.remove('asleep')
+  else enter()
+}
+
+onPreview((now) => {
+  ready()
+  state.toggle('asleep', now === 'blocked' && !state.contains('library'))
+})
+
+window.setTimeout(ready, 10000)
+
+byId('landing').addEventListener('click', advance)
 
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Enter' || event.code === 'Space') enter()
+  if (event.code === 'Enter' || event.code === 'Space') advance()
 })
 
 input.addEventListener('change', () => {
@@ -93,6 +113,29 @@ input.addEventListener('change', () => {
 })
 
 const BUNDLED = ['null-function']
+
+async function drain(response: Response): Promise<Uint8Array> {
+  const total = Number(response.headers.get('content-length'))
+  const reader = response.body?.getReader()
+  if (!reader || !total) return new Uint8Array(await response.arrayBuffer())
+  const label = byId('loading')
+  const parts: Uint8Array[] = []
+  let got = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    got += value.length
+    label.textContent = `Loading ${Math.min(99, Math.floor((got / total) * 100))}%`
+  }
+  const data = new Uint8Array(got)
+  let at = 0
+  for (const part of parts) {
+    data.set(part, at)
+    at += part.length
+  }
+  return data
+}
 
 async function loadBundled() {
   for (const name of BUNDLED) {
@@ -103,7 +146,7 @@ async function loadBundled() {
         files.map(async (file): Promise<[string, Uint8Array]> => {
           const response = await fetch(base + file)
           if (!response.ok) throw new Error(file)
-          return [file, new Uint8Array(await response.arrayBuffer())]
+          return [file, file === 'audio.mp3' ? await drain(response) : new Uint8Array(await response.arrayBuffer())]
         }),
       )
       const set = collect(name, loaded)
@@ -138,6 +181,7 @@ async function start() {
   await loadBundled()
   if (first !== undefined) await restore(first)
   resume()
+  if (document.querySelectorAll('#wheel .song').length === 0) ready()
   for (const id of await storedIds()) if (id !== first) await restore(id)
 }
 

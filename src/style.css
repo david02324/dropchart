@@ -66,9 +66,17 @@ body {
   line-height: 1;
   letter-spacing: -0.05em;
   font-weight: 800;
+  transition: opacity 600ms ease;
+}
+
+.loading .title h1,
+.asleep .title h1 {
+  opacity: 0.16;
 }
 
 .start {
+  display: grid;
+  white-space: nowrap;
   position: absolute;
   top: calc(50% + 11 * var(--u));
   left: 50%;
@@ -79,6 +87,22 @@ body {
   cursor: pointer;
   transform: translateX(-50%);
   animation: beckon 1800ms ease-in-out infinite;
+}
+
+.start span {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.loading .start .when-loading,
+.asleep .start .when-asleep,
+body:not(.loading):not(.asleep) .start .when-ready {
+  opacity: 1;
+}
+
+.loading .title {
+  cursor: default;
 }
 
 .title-note {

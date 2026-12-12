@@ -254,6 +254,7 @@ function started(): boolean {
 export function enter() {
   if (document.body.classList.contains('library')) return
   document.body.classList.add('library')
+  document.body.classList.remove('loading', 'asleep')
   byId('landing').inert = true
 }
 
