@@ -67,7 +67,7 @@ body {
 
 .start {
   position: absolute;
-  top: calc(50% + 37 * var(--u));
+  top: calc(50% + 11 * var(--u));
   left: 50%;
   padding: 8px 12px;
   border: 0;
