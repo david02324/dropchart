@@ -24,14 +24,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.bar {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 20px 32px;
-  border-bottom: 1px solid var(--line);
-}
-
 .mark {
   font-weight: 800;
   font-size: 18px;
@@ -53,29 +45,83 @@ body {
   color: var(--mute);
 }
 
-main {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 0 32px 96px;
+.title {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  cursor: pointer;
+  transition: opacity 320ms ease;
 }
 
-.hero {
-  padding: 96px 0 72px;
-}
-
-h1 {
+.title h1 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   margin: 0;
-  font-size: clamp(44px, 9vw, 104px);
-  line-height: 0.95;
-  letter-spacing: -0.045em;
+  transform: translate(-50%, -50%);
+  font-size: calc(9 * var(--u));
+  line-height: 1;
+  letter-spacing: -0.05em;
   font-weight: 800;
 }
 
+.start {
+  position: absolute;
+  top: calc(50% + 37 * var(--u));
+  left: 50%;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: beckon 1800ms ease-in-out infinite;
+}
+
+.title-note {
+  position: absolute;
+  right: 0;
+  bottom: calc(3 * var(--u));
+  left: 0;
+  margin: 0;
+  text-align: center;
+}
+
+@keyframes beckon {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.library .title {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .lede {
-  max-width: 34em;
-  margin: 28px 0 36px;
-  font-size: 18px;
+  margin: 0;
+  font-size: 15px;
   line-height: 1.5;
+}
+
+.empty-info h2 {
+  margin: 0;
+  font-size: calc(5.2 * var(--u));
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+
+.empty-info > * {
+  max-width: calc(34 * var(--u));
+}
+
+.info.empty-info {
+  gap: calc(2.4 * var(--u));
+}
+
+.empty-info .formats {
+  margin: 0;
 }
 
 .pick span {
@@ -112,18 +158,8 @@ h1 {
   opacity: 1;
 }
 
-.bar,
-main {
-  transition: opacity var(--fade);
-}
-
 .library {
   overflow: hidden;
-}
-
-.library .bar,
-.library main {
-  opacity: 0;
 }
 
 .meta {
@@ -136,14 +172,31 @@ main {
   inset: 0;
   overflow: hidden;
   background: var(--paper);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--fade);
 }
 
-.library .select {
+.info,
+.wheel,
+.sparks,
+.select-top,
+.select-foot {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+
+.library .wheel,
+.library .sparks,
+.library .select-top,
+.library .select-foot,
+.library:not(.filled) .empty-info,
+.filled .info:not(.empty-info) {
   opacity: 1;
   pointer-events: auto;
+  transition-delay: 420ms;
+}
+
+.library .sparks {
+  pointer-events: none;
 }
 
 .stage {
@@ -154,12 +207,24 @@ main {
 .disc {
   position: absolute;
   top: 50%;
+  left: 50%;
+  width: calc(64 * var(--u));
+  height: calc(64 * var(--u));
+  margin: calc(-32 * var(--u)) 0 0 calc(-32 * var(--u));
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  transition:
+    left 760ms cubic-bezier(0.7, 0, 0.2, 1),
+    width 760ms cubic-bezier(0.7, 0, 0.2, 1),
+    height 760ms cubic-bezier(0.7, 0, 0.2, 1),
+    margin 760ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.library .disc {
   left: calc(-22 * var(--u));
   width: calc(140 * var(--u));
   height: calc(140 * var(--u));
   margin: calc(-70 * var(--u)) 0 0 calc(-70 * var(--u));
-  border: 1px solid var(--line);
-  border-radius: 50%;
 }
 
 .sparks {

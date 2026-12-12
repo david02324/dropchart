@@ -11,26 +11,9 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header class="bar">
-      <span class="mark">Dropchart</span>
-      <span class="tag">Local chart player</span>
-    </header>
-
     <input id="file" type="file" accept=".osz,.osu,.zip" multiple hidden />
 
-    <main id="landing">
-      <section class="hero">
-        <h1>Drop a chart.<br />Play it here.</h1>
-        <p class="lede">
-          Open a beatmap archive from your disk and play it in the browser. Nothing is uploaded.
-        </p>
-        <label class="pick" for="file"><span>Choose files</span></label>
-        <p class="formats">Supported now: .osz / .osu (osu!mania)</p>
-        <p class="status" role="status"></p>
-      </section>
-    </main>
-
-    <section id="select" class="select" aria-hidden="true">
+    <section id="select" class="select">
       <div id="stage" class="stage">
         <div id="disc" class="disc"></div>
         <canvas id="sparks" class="sparks"></canvas>
@@ -47,7 +30,18 @@
             <p id="stats" class="meta stats"></p>
           </div>
         </div>
+        <div id="empty" class="info empty-info">
+          <h2>No charts yet</h2>
+          <p class="lede">Drop chart files anywhere on this page. They stay on your device.</p>
+          <label class="pick" for="file"><span>Choose files</span></label>
+          <p class="formats">Supported now: .osz / .osu (osu!mania)</p>
+        </div>
         <ul id="wheel" class="wheel"></ul>
+        <main id="landing" class="title">
+          <h1>Dropchart</h1>
+          <button id="start" class="start meta" type="button">Click to start</button>
+          <p class="title-note meta">Play rhythm game charts from your disk. Nothing is uploaded.</p>
+        </main>
       </div>
       <div class="select-top">
         <span class="mark">Dropchart</span>

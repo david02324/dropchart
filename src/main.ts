@@ -1,6 +1,6 @@
 import { byId, say } from './dom.ts'
 import { importFile } from './import.ts'
-import { addSet, go } from './select.ts'
+import { addSet, enter, go } from './select.ts'
 
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
@@ -42,6 +42,12 @@ window.addEventListener('drop', (event) => {
   depth = 0
   overlay.classList.remove('on')
   if (event.dataTransfer?.files.length) void take([...event.dataTransfer.files])
+})
+
+byId('landing').addEventListener('click', enter)
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Enter' || event.code === 'Space') enter()
 })
 
 input.addEventListener('change', () => {

@@ -214,6 +214,12 @@ function songRow(set: ChartSet): HTMLElement {
   return row
 }
 
+export function enter() {
+  if (document.body.classList.contains('library')) return
+  document.body.classList.add('library')
+  byId('landing').inert = true
+}
+
 export function addSet(set: ChartSet) {
   for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
   set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
@@ -227,11 +233,9 @@ export function addSet(set: ChartSet) {
   wheel.append(entry.node)
   count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
   index = entries.length - 1
-  if (entries.length === 1) {
-    document.body.classList.add('library')
-    root.removeAttribute('aria-hidden')
-    byId('landing').inert = true
-  }
+  document.body.classList.add('filled')
+  byId('empty').inert = true
+  enter()
   entry.node.getBoundingClientRect()
   layout()
   refresh(entries.length > 1)
