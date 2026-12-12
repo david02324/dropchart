@@ -20,8 +20,8 @@ const PAPER = '#f5f5f5'
 const MUTE = '#6b6b6b'
 const FAINT = '#dcdcdc'
 const BODY = '#b4b4b4'
-const SANS = 'ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
-const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace'
+const SANS = '"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
+const MONO = '"JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace'
 
 interface AutoEvent {
   time: number

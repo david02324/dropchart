@@ -36,3 +36,10 @@ THE SOFTWARE.
 - Changes: converted from Ogg Vorbis to MP3. Files: `public/songs/null-function/audio.mp3`.
 
 The chart in `public/songs/null-function/chart.osu` was made for Dropchart.
+
+## Fonts
+
+- Inter — Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter). SIL Open Font License 1.1.
+- JetBrains Mono — Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono). SIL Open Font License 1.1.
+
+Both are bundled unmodified through the `@fontsource-variable` npm packages. Licence text: https://openfontlicense.org

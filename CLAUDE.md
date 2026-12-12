@@ -36,6 +36,7 @@ White & Black. 밝은 회백 바탕(`#f5f5f5`), 거의 검은 글자(`#111`), 1p
 - Vite + TypeScript, 프레임워크 없음(DOM 직접)
 - 플레이 화면은 Canvas 2D, 시계는 Web Audio(`AudioContext.currentTime`)
 - `fflate` 로 압축 풀기
+- 폰트는 Inter(본문·제목)·JetBrains Mono(고정폭), OFL 1.1. `@fontsource-variable` 패키지로 번들에 싣는다(외부 서버에서 불러오지 않음). 한글·일본어는 시스템 폰트
 - 보관함은 IndexedDB (`src/library.ts`)
 
 ```
