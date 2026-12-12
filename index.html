@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dropchart — play rhythm game charts in your browser</title>
+    <meta
+      name="description"
+      content="Drop a chart file and play it in your browser. Files stay on your device."
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <span class="mark">Dropchart</span>
+      <span class="tag">Local chart player</span>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>Drop a chart.<br />Play it here.</h1>
+        <p class="lede">
+          Open a beatmap archive from your disk and play it in the browser. Nothing is uploaded.
+        </p>
+        <label class="pick">
+          <input id="file" type="file" accept=".osz,.osu,.zip" multiple hidden />
+          <span>Choose files</span>
+        </label>
+        <p class="formats">Supported now: .osz / .osu (osu!mania)</p>
+        <p id="status" class="status" role="status"></p>
+      </section>
+
+      <section id="library" class="library" hidden>
+        <h2>Library</h2>
+        <ul id="sets" class="sets"></ul>
+      </section>
+    </main>
+
+    <div id="overlay" class="overlay" aria-hidden="true"><span>Drop to import</span></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
