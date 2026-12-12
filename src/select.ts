@@ -3,6 +3,7 @@ import { byId, el, say } from './dom.ts'
 import { play } from './play/play.ts'
 import { commonBeatLength } from './play/scroll.ts'
 import { preview, stopPreview } from './preview.ts'
+import { startPulse } from './pulse.ts'
 import { showResult } from './result.ts'
 import { osuMania } from './rules/osu.ts'
 import type { Ruleset } from './rules/ruleset.ts'
@@ -277,3 +278,5 @@ root.addEventListener(
   },
   { passive: true },
 )
+
+startPulse()

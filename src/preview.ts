@@ -12,6 +12,7 @@ const TYPES: Record<string, string> = {
 }
 
 let player: HTMLAudioElement | undefined
+let source: Chart | undefined
 let playing = ''
 let timer = 0
 
@@ -37,6 +38,11 @@ function release() {
   })
 }
 
+export function previewState(): { chart: Chart; time: number; level: number } | undefined {
+  if (!player || !source || player.paused) return undefined
+  return { chart: source, time: player.currentTime * 1000, level: player.volume / VOLUME }
+}
+
 export function stopPreview() {
   window.clearTimeout(timer)
   playing = ''
@@ -56,6 +62,7 @@ export function preview(set: ChartSet, chart: Chart) {
     const element = new Audio(URL.createObjectURL(new Blob([bytes as BlobPart], { type })))
     let point = 0
     player = element
+    source = chart
     element.volume = 0
     element.addEventListener(
       'loadedmetadata',

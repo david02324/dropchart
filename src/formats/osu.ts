@@ -44,7 +44,7 @@ function readBackground(lines: string[] | undefined): string | undefined {
 }
 
 function readScroll(lines: string[] | undefined, offset: number): ScrollPoint[] {
-  const groups = new Map<number, { timing?: number; velocity?: number }>()
+  const groups = new Map<number, { timing?: number; velocity?: number; kiai?: boolean }>()
   for (const line of lines ?? []) {
     const parts = line.split(',')
     const time = Number(parts[0]) + offset
@@ -54,19 +54,22 @@ function readScroll(lines: string[] | undefined, offset: number): ScrollPoint[] 
     const uninherited = parts.length < 7 || parts[6].trim().startsWith('1')
     if (uninherited) group.timing = clamp(beatLength, 6, 60000)
     else group.velocity = beatLength < 0 ? clamp(100 / -beatLength, 0.01, 10) : 1
+    group.kiai = (Number(parts[7]) & 1) === 1
     groups.set(time, group)
   }
   const points: ScrollPoint[] = []
   let beatLength = DEFAULT_BEAT_LENGTH
   let velocity = 1
+  let origin = 0
   for (const time of [...groups.keys()].sort((a, b) => a - b)) {
     const group = groups.get(time)!
     if (group.timing !== undefined) {
       beatLength = group.timing
       velocity = 1
+      origin = time
     }
     if (group.velocity !== undefined) velocity = group.velocity
-    points.push({ time, beatLength, velocity })
+    points.push({ time, beatLength, velocity, origin, kiai: group.kiai === true })
   }
   return points
 }

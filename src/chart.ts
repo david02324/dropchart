@@ -8,6 +8,8 @@ export interface ScrollPoint {
   time: number
   beatLength: number
   velocity: number
+  origin: number
+  kiai: boolean
 }
 
 export interface Chart {
