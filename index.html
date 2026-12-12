@@ -16,25 +16,50 @@
       <span class="tag">Local chart player</span>
     </header>
 
-    <main>
+    <input id="file" type="file" accept=".osz,.osu,.zip" multiple hidden />
+
+    <main id="landing">
       <section class="hero">
         <h1>Drop a chart.<br />Play it here.</h1>
         <p class="lede">
           Open a beatmap archive from your disk and play it in the browser. Nothing is uploaded.
         </p>
-        <label class="pick">
-          <input id="file" type="file" accept=".osz,.osu,.zip" multiple hidden />
-          <span>Choose files</span>
-        </label>
+        <label class="pick" for="file"><span>Choose files</span></label>
         <p class="formats">Supported now: .osz / .osu (osu!mania)</p>
-        <p id="status" class="status" role="status"></p>
-      </section>
-
-      <section id="library" class="library" hidden>
-        <h2>Library</h2>
-        <ul id="sets" class="sets"></ul>
+        <p class="status" role="status"></p>
       </section>
     </main>
+
+    <section id="select" class="select" aria-hidden="true">
+      <div id="stage" class="stage">
+        <div class="disc"></div>
+        <div class="info">
+          <div id="jacket" class="jacket empty">
+            <img id="art" alt="" />
+            <span class="meta">No image</span>
+          </div>
+          <div id="text" class="text">
+            <h2 id="title"></h2>
+            <p id="artist" class="artist"></p>
+            <p id="creator" class="meta"></p>
+            <ul id="diffs" class="diffs"></ul>
+            <p id="stats" class="meta"></p>
+          </div>
+        </div>
+        <ul id="wheel" class="wheel"></ul>
+      </div>
+      <div class="select-top">
+        <span class="mark">Dropchart</span>
+        <span class="select-tools">
+          <span id="count" class="meta"></span>
+          <label class="add meta" for="file">Add files</label>
+        </span>
+      </div>
+      <div class="select-foot">
+        <p class="status" role="status"></p>
+        <p class="meta">Up / Down song &nbsp; Left / Right difficulty</p>
+      </div>
+    </section>
 
     <div id="overlay" class="overlay" aria-hidden="true"><span>Drop to import</span></div>
 

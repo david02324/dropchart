@@ -1,50 +1,16 @@
-import type { Chart, ChartSet } from './chart.ts'
+import { byId } from './dom.ts'
 import { importFile } from './import.ts'
+import { addSet, go } from './select.ts'
 
-const overlay = document.getElementById('overlay')!
-const status = document.getElementById('status')!
-const library = document.getElementById('library')!
-const sets = document.getElementById('sets')!
-const input = document.getElementById('file') as HTMLInputElement
-
-function el(tag: string, className: string, text?: string): HTMLElement {
-  const node = document.createElement(tag)
-  node.className = className
-  if (text !== undefined) node.textContent = text
-  return node
-}
-
-function clock(ms: number): string {
-  const total = Math.round(ms / 1000)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
-}
+const overlay = byId('overlay')
+const input = byId<HTMLInputElement>('file')
+const statuses = document.querySelectorAll('.status')
 
 function say(message: string) {
-  status.textContent = message
-  status.classList.toggle('on', message !== '')
-}
-
-function chartRow(chart: Chart): HTMLElement {
-  const row = el('li', 'chart')
-  row.append(
-    el('span', 'chart-name', chart.version || 'Untitled'),
-    el('span', 'meta', `${chart.keys}K / ${chart.notes.length} notes / ${clock(chart.duration)}`),
-  )
-  return row
-}
-
-function addSet(set: ChartSet) {
-  const first = set.charts[0]
-  const item = el('li', 'set')
-  const charts = el('ul', 'charts')
-  charts.append(...set.charts.map(chartRow))
-  item.append(
-    el('div', 'set-title', first.title || set.source),
-    el('div', 'set-artist', first.artist),
-    charts,
-  )
-  sets.prepend(item)
-  library.hidden = false
+  for (const status of statuses) {
+    status.textContent = message
+    status.classList.toggle('on', message !== '')
+  }
 }
 
 async function take(files: Iterable<File>) {
@@ -90,3 +56,10 @@ input.addEventListener('change', () => {
   if (input.files?.length) void take(input.files)
   input.value = ''
 })
+
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
+  void import('./demo.ts').then(async ({ demoSets }) => {
+    for (const set of await demoSets()) addSet(set)
+    go(3)
+  })
+}
