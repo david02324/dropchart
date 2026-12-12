@@ -187,8 +187,13 @@ async function start() {
   for (const id of await storedIds()) if (id !== first) await restore(id)
 }
 
-void start()
-startInstall()
+if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+  state.add('mobile')
+  state.remove('loading')
+} else {
+  void start()
+  startInstall()
+}
 
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('demo')) {
   void import('./demo.ts').then(async ({ demoSets }) => {

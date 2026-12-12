@@ -799,3 +799,56 @@ body.library.adding .select-foot {
     transition: none !important;
   }
 }
+
+.mobile-note {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8vmin;
+  padding: 8vmin;
+  background: var(--paper);
+  text-align: center;
+}
+
+.mobile .mobile-note {
+  display: flex;
+}
+
+.mobile .select,
+.mobile #play,
+.mobile #result,
+.mobile #overlay {
+  display: none;
+}
+
+.mobile-disc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vmin;
+  width: 72vmin;
+  height: 72vmin;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.mobile-disc h1 {
+  margin: 0;
+  font-size: 12vmin;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  font-weight: 800;
+}
+
+.mobile-disc p {
+  margin: 0;
+}
+
+.mobile-note .lede {
+  max-width: 28em;
+}
