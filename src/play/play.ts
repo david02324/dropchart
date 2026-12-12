@@ -11,6 +11,7 @@ import { openVideo, type Backdrop } from './video.ts'
 import { openBga, type Bga } from './bga.ts'
 import { loadKit, type Kit } from './keysounds.ts'
 import { activeSkin, prepare, type Frames, type StageLook } from '../skin.ts'
+import { dismiss, introduced, moveCorner, toCentre, toCorner } from '../orb.ts'
 
 const LEAD = 1500
 const OUTRO = 1500
@@ -255,6 +256,7 @@ export async function play(
       ringing.set(name, node)
     }
   }
+  await introduced()
   const startAt = audio.currentTime + LEAD / 1000
   source.start(startAt)
   const latency = (audio.outputLatency || audio.baseLatency || 0) * 1000
@@ -317,7 +319,8 @@ export async function play(
     ctx.drawImage(sprite, cx - half, cy - half, half * 2, half * 2)
   }
 
-  let place = { gaugeX: 32, gaugeY: 24, gaugeWidth: GAUGE, textX: 32, textY: 56 }
+  let place = { orbX: 32, orbY: 20, gaugeX: 92, gaugeY: 24, gaugeWidth: GAUGE, textX: 92, textY: 56 }
+  let orbAt = ''
   const WARM_FRAMES = 4
   let warmed = 0
   let glow: CanvasGradient | undefined
@@ -353,7 +356,15 @@ export async function play(
     const hitY = stage ? Math.round(stageY + 580 * stage) : Math.round(height - Math.max(70, (height * settings.line) / 100))
     if (stage) {
       if (bga) bga.frame = { x: stageX + 440 * stage, y: stageY + 20 * stage, w: 800 * stage, h: 650 * stage }
-      place = { gaugeX: left, gaugeY: stageY + 672 * stage, gaugeWidth: fieldWidth, textX: stageX + 460 * stage, textY: stageY + 20 * stage + 36 }
+      place = {
+        orbX: stageX + 460 * stage,
+        orbY: stageY + 20 * stage + 16,
+        gaugeX: left,
+        gaugeY: stageY + 672 * stage,
+        gaugeWidth: fieldWidth,
+        textX: stageX + 460 * stage + 56,
+        textY: stageY + 20 * stage + 36,
+      }
     }
     const here = position(time)
     const yOf = (at: number) => hitY - ((position(at) - here) / TIME_RANGE) * hitY
@@ -816,6 +827,11 @@ export async function play(
     const lines = [`${chart.title} / ${chart.version}`.toUpperCase(), auto ? 'AUTOPLAY  ESC QUIT' : 'ESC PAUSE']
     if (fps > 0) lines.push(`${fps} FPS`)
     if (notice) lines.push(notice)
+    const corner = `${Math.round(place.orbX)}/${Math.round(place.orbY)}`
+    if (corner !== orbAt) {
+      orbAt = corner
+      moveCorner(place.orbX, place.orbY)
+    }
     ctx.textBaseline = 'alphabetic'
     const ink = look ? STAGE_INK : INK
     const paper = look ? STAGE : PAPER
@@ -827,8 +843,8 @@ export async function play(
       ctx.fillRect(width - 56 - scoreWidth, 20, scoreWidth + 32, 84)
       ctx.font = `12px ${MONO}`
       const linesWidth = Math.max(...lines.map((line) => ctx.measureText(line).width))
-      if (place.textX === place.gaugeX) ctx.fillRect(16, 12, Math.max(linesWidth, GAUGE) + 32, lines.length * 20 + 36)
-      else ctx.fillRect(place.textX - 12, place.textY - 24, linesWidth + 24, lines.length * 20 + 12)
+      if (place.textX === place.gaugeX) ctx.fillRect(16, 12, place.gaugeX + Math.max(linesWidth, GAUGE), lines.length * 20 + 36)
+      else ctx.fillRect(place.orbX - 12, place.textY - 24, place.textX - place.orbX + linesWidth + 24, Math.max(52, lines.length * 20 + 12))
     }
     ctx.textAlign = 'right'
     ctx.fillStyle = ink
@@ -871,6 +887,8 @@ export async function play(
     const every = [...menu.querySelectorAll<HTMLButtonElement>('.pause-item')]
     let items = every
     const heading = menu.querySelector('h2')!
+    const veil = byId('veil')
+    const button = byId('orb-pause')
     const info = byId('pause-info')
 
     function eventTime(event: KeyboardEvent): number {
@@ -921,9 +939,11 @@ export async function play(
     }
 
     function showMenu(on: boolean) {
-      menu.classList.toggle('on', on)
+      veil.classList.toggle('on', on)
       menu.inert = !on
       screen.classList.toggle('halt', on)
+      if (on) toCentre('menu')
+      else toCorner(look !== undefined)
     }
 
     function pause(): boolean {
@@ -972,7 +992,12 @@ export async function play(
     function leave() {
       document.body.classList.add('leaving')
       window.setTimeout(() => document.body.classList.remove('leaving'), LEAVE)
-      finish(null)
+      finish(null, LEAVE)
+    }
+
+    function tap() {
+      if (auto) finish(null)
+      else pause()
     }
 
     function click(event: MouseEvent) {
@@ -1057,7 +1082,7 @@ export async function play(
       if (phase !== 'play' || resting(songTime(performance.now())) || !pause()) window.setTimeout(guard, 50)
     }
 
-    function finish(result: Session | 'retry' | null) {
+    function finish(result: Session | 'retry' | null, hold = 0) {
       if (over) return
       over = true
       cancelAnimationFrame(frame)
@@ -1067,7 +1092,12 @@ export async function play(
       window.removeEventListener('focus', focus)
       menu.removeEventListener('click', click)
       menu.removeEventListener('mousemove', hover)
-      showMenu(false)
+      button.removeEventListener('click', tap)
+      veil.classList.remove('on')
+      menu.inert = true
+      screen.classList.remove('halt')
+      if (result === 'retry') toCentre('intro')
+      else dismiss(hold)
       window.removeEventListener('resize', resize)
       gain.gain.setTargetAtTime(0, audio.currentTime, FADE / 4000)
       window.setTimeout(() => void audio.close(), FADE)
@@ -1148,8 +1178,10 @@ export async function play(
     window.addEventListener('focus', focus)
     menu.addEventListener('click', click)
     menu.addEventListener('mousemove', hover)
+    button.addEventListener('click', tap)
     window.addEventListener('resize', resize)
     screen.classList.add('on')
+    toCorner(look !== undefined)
     resize()
     frame = requestAnimationFrame(tick)
   })

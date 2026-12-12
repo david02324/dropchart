@@ -1,3 +1,4 @@
+import { dismiss, introduce } from './orb.ts'
 import { keyName, type Chart, type ChartSet } from './chart.ts'
 import { byId, el, say } from './dom.ts'
 import { forgetFile, known } from './library.ts'
@@ -211,6 +212,14 @@ async function begin() {
     settings.last = { mark: entry.set.mark, version: chart.version, stored: entry.set.stored }
     save()
   }
+  introduce({
+    title: chart.title || entry.set.source,
+    artist: chart.artist,
+    version: chart.version || 'Untitled',
+    rating: rules.rating(chart),
+    facts: `${rules.name} / ${keyName(chart)} / ${tempo(chart)} BPM`,
+    art: artUrl(entry),
+  })
   try {
     let retries = 0
     let outcome = await play(entry.set, chart, rules, AUTO, settings.video, retries)
@@ -232,6 +241,8 @@ async function begin() {
       await showResult(chart, rules, session, before?.score)
     }
   } catch (error) {
+    dismiss()
+    byId('play').classList.remove('on')
     say(error instanceof Error ? error.message : 'Could not start')
   }
   await new Promise((done) => window.setTimeout(done))

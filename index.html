@@ -159,18 +159,29 @@ Added charts stay in this browser until removed.</p>
     <section id="play" class="screen">
       <canvas id="backdrop"></canvas>
       <canvas id="field"></canvas>
-      <div id="pause" class="pause" inert>
-        <div class="pause-box">
-          <h2>Paused</h2>
-          <div class="pause-items">
-            <button class="pause-item" type="button" data-act="continue">Continue</button>
-            <button class="pause-item" type="button" data-act="retry">Retry</button>
-            <button class="pause-item" type="button" data-act="quit">Quit</button>
-          </div>
-          <p id="pause-info" class="meta"></p>
-        </div>
-      </div>
+      <div id="veil" class="veil"></div>
     </section>
+
+    <div id="orb" class="orb" data-show="">
+      <div class="orb-layer orb-intro">
+        <div id="orb-jacket" class="orb-jacket"><img id="orb-art" alt="" /></div>
+        <h2 id="orb-title"></h2>
+        <p id="orb-artist" class="orb-artist"></p>
+        <p class="orb-chip"><span id="orb-version"></span><span id="orb-rating" class="orb-rating"></span></p>
+        <p id="orb-facts" class="meta"></p>
+        <p class="status" role="status"></p>
+      </div>
+      <div id="pause" class="orb-layer orb-menu" inert>
+        <h2>Paused</h2>
+        <div class="pause-items">
+          <button class="pause-item" type="button" data-act="continue">Continue</button>
+          <button class="pause-item" type="button" data-act="retry">Retry</button>
+          <button class="pause-item" type="button" data-act="quit">Quit</button>
+        </div>
+        <p id="pause-info" class="meta"></p>
+      </div>
+      <div id="orb-pause" class="orb-layer orb-glyph" role="button" aria-label="Pause"><span></span><span></span></div>
+    </div>
 
     <section id="result" class="screen result">
       <div class="result-rank" id="result-rank"></div>
