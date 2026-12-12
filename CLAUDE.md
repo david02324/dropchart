@@ -1,7 +1,7 @@
 # Dropchart
 
 로컬에 있는 리듬게임 채보 파일을 브라우저에 끌어다 놓고 바로 플레이하는 정적 페이지.
-주소: https://dropchart.duckdns.org (아직 배포 전)
+주소: https://dropchart.duckdns.org
 
 ## 가장 중요한 것
 
@@ -107,7 +107,6 @@ src/style.css
 2. 일시정지
 4. 포맷 추가: `.sm`/`.ssc`, `.qua`
 5. 기본 수록 곡 늘리기 (지금 1곡)
-6. 배포
 
 ## 게임별 규칙
 
@@ -118,6 +117,6 @@ src/style.css
 ## 미정
 
 - 저장소 라이선스
-- 배포처
+- 배포: GitHub Pages. `main` 에 푸시하면 `.github/workflows/deploy.yml` 이 빌드해서 올린다. 도메인은 `public/CNAME` (DuckDNS A 레코드 → GitHub Pages).
 - 파일 이름 대소문자: 압축 안 파일은 소문자 키로 보관한다(`ChartSet.files`). 음원·배경을 찾을 때 이름을 소문자로 바꿔 찾는다.
 - 플레이 화면 바탕: 지금은 곡 선택과 같은 밝은 바탕. 검은 바탕 반전 여부 미정.
