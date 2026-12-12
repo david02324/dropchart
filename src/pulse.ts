@@ -39,7 +39,7 @@ function beatAt(chart: Chart, time: number): { beat: number; kiai: boolean } | u
 
 function arc(): boolean {
   const state = document.body.classList
-  return state.contains('library') && !state.contains('settings') && !state.contains('adding') && !state.contains('skins')
+  return state.contains('library') && !state.contains('settings') && !state.contains('adding') && !state.contains('skins') && !state.contains('about')
 }
 
 export function startPulse() {

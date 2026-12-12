@@ -259,6 +259,7 @@ body:not(.loading):not(.asleep) .start .when-ready {
 
 .library.settings .disc,
 .library.skins .disc,
+.library.about .disc,
 .library.adding .disc {
   left: 50%;
   width: calc(88 * var(--u));
@@ -270,6 +271,9 @@ body.library.settings .stage .info,
 body.library.settings .stage .wheel,
 body.library.settings .select-foot,
 body.library.adding .stage .info,
+body.library.about .stage .info,
+body.library.about .stage .wheel,
+body.library.about .select-foot,
 body.library.skins .stage .info,
 body.library.skins .stage .wheel,
 body.library.skins .select-foot,
@@ -296,7 +300,8 @@ body.library.adding .select-foot {
 
 .settings .options:not(.adder),
 .skins .options.skins,
-.adding .adder:not(.skins) {
+.about .options.about,
+.adding .adder:not(.skins):not(.about) {
   opacity: 1;
   pointer-events: auto;
   transition-delay: 420ms;
@@ -357,6 +362,16 @@ body.library.adding .select-foot {
 .skin-line .add {
   flex: none;
   margin-right: 4px;
+}
+
+.about-links {
+  display: flex;
+  gap: 24px;
+  margin: 0;
+}
+
+.title-note .add {
+  margin-left: 16px;
 }
 
 .adder-notes {
@@ -710,7 +725,7 @@ body.library.adding .select-foot {
   gap: 6px;
 }
 
-.library:not(.settings):not(.adding):not(.skins) .outlink {
+.library:not(.settings):not(.adding):not(.skins):not(.about) .outlink {
   pointer-events: auto;
 }
 

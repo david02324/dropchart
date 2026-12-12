@@ -64,6 +64,30 @@ definePanel('adding', (on) => {
 
 startSkins()
 
+const about = byId('about')
+
+definePanel('about', (on) => {
+  about.inert = !on
+})
+
+byId('about-toggle').addEventListener('click', () => showPanel('about'))
+byId('about-back').addEventListener('click', () => showPanel(''))
+byId('about-open').addEventListener('click', (event) => {
+  event.stopPropagation()
+  enter()
+  showPanel('about')
+})
+
+window.addEventListener(
+  'keydown',
+  (event) => {
+    if (openPanel() !== 'about' || event.code !== 'Escape') return
+    event.stopImmediatePropagation()
+    showPanel('')
+  },
+  true,
+)
+
 addToggle.addEventListener('click', () => showPanel(openPanel() === 'adding' ? '' : 'adding'))
 
 window.addEventListener(

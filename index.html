@@ -50,6 +50,20 @@
         </div>
         <ul id="wheel" class="wheel"></ul>
         <div id="options" class="options"></div>
+        <div id="about" class="options adder about">
+          <h2>About</h2>
+          <p class="lede">Dropchart plays rhythm game chart files in your browser.</p>
+          <p class="meta adder-notes">Your files stay on this device. Nothing is uploaded.
+No charts or music from other games are hosted here. Bring your own files.
+One song is bundled: Null Function by congusbongus (CC BY 4.0).
+Not affiliated with or endorsed by any game whose formats it reads.</p>
+          <p class="about-links">
+            <a class="add meta" href="https://github.com/david02324/dropchart" target="_blank" rel="noopener">Source code on GitHub</a>
+            <a id="licences" class="add meta" target="_blank" rel="noopener">Licences</a>
+            <button id="about-back" class="add meta" type="button">Back</button>
+          </p>
+          <p class="meta option-note">Esc back</p>
+        </div>
         <div id="skins" class="options adder skins">
           <h2>Skins</h2>
           <ul id="skin-list" class="skin-list"></ul>
@@ -77,7 +91,7 @@ Added charts stay in this browser until removed.</p>
             <span class="when-asleep">Click for sound</span>
             <span class="when-ready">Click to start</span>
           </button>
-          <p class="title-note meta">Web rhythm game chart player</p>
+          <p class="title-note meta">Web rhythm game chart player <button id="about-open" class="add meta" type="button">About</button></p>
         </main>
       </div>
       <div class="select-top">
@@ -93,7 +107,7 @@ Added charts stay in this browser until removed.</p>
       <div class="select-foot">
         <p class="status" role="status"></p>
         <a class="add meta outlink" href="https://webeat.online/?ref=dropchart" target="_blank" rel="noopener">Want to play any YouTube song as a rhythm game?</a>
-        <a id="licences" class="add meta outlink" target="_blank" rel="noopener">Licences</a>
+        <button id="about-toggle" class="add meta outlink" type="button">About</button>
       </div>
     </section>
 
