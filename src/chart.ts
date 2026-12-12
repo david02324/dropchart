@@ -8,6 +8,18 @@ export interface Note {
   additionSet?: number
   volume?: number
   sampleFile?: string
+  kind?: 'mine' | 'roll' | 'lift' | 'fake'
+  row?: number
+  endRow?: number
+}
+
+export interface TimingPiece {
+  row: number
+  arrive: number
+  time: number
+  after: number
+  bps: number
+  warping: boolean
 }
 
 export interface SamplePoint {
@@ -28,7 +40,7 @@ export interface ScrollPoint {
 }
 
 export interface Chart {
-  format: 'osu'
+  format: 'osu' | 'sm'
   title: string
   artist: string
   creator: string
@@ -49,6 +61,8 @@ export interface Chart {
   samples?: SamplePoint[]
   sampleSet?: number
   hash?: string
+  level?: number
+  timing?: TimingPiece[]
 }
 
 export interface ChartSet {
@@ -59,5 +73,7 @@ export interface ChartSet {
   stored?: number
   mark?: string
   bundled?: boolean
+  folder?: string
+  origin?: string
   files: Map<string, Uint8Array>
 }

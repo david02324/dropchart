@@ -63,6 +63,7 @@ src/pulse.ts         곡 선택 화면 박자 효과 (호가 박마다 부풀고
 src/result.ts        결과 화면
 src/rules/ruleset.ts 게임별 규칙 인터페이스 (Ruleset·Session)
 src/rules/osu.ts     osu!mania 규칙 (판정 범위·롱노트·점수·랭크)
+src/rules/stepmania.ts StepMania 규칙 (판정 범위·홀드·롤·지뢰·점수·등급·체력)
 src/rules/osu-stars.ts osu!mania 별점 계산 (lazer 난이도 계산기, 공식 값과 대조 검증)
 src/skin.ts          osu!mania 스킨(`.osk`): `skin.ini` 의 `[Mania]` 해석, 이미지·애니메이션 프레임 찾기, IndexedDB `skins` 저장·선택·삭제
 src/library.ts       보관함 (IndexedDB `dropchart`/`files`): 넣은 파일을 원본 바이트 그대로 저장·복원·삭제, 사용량 조회
@@ -72,9 +73,10 @@ src/install.ts       PWA: 설치 버튼(`beforeinstallprompt`), 서비스 워커
 src/skins.ts         스킨 화면 (목록에서 선택·삭제)
 src/panel.ts         가운데 원 화면(설정·파일 추가·스킨) 전환: 한 번에 하나만 열린다
 src/dom.ts           DOM 헬퍼
-src/import.ts        파일 → ChartSet (압축 풀기, 포맷 분기)
+src/import.ts        파일 → ChartSet[] (압축 풀기, 포맷 분기, 심파일은 폴더마다 한 곡)
 src/chart.ts         Chart·Note·ScrollPoint·ChartSet 타입 (시간은 ms, lane 은 0부터)
 src/formats/osu.ts   .osu 파서 (Mode 3 만, 나머지는 null; OD·HP·타이밍 포인트 포함)
+src/formats/sm.ts    .sm/.ssc 파서 (dance 계열만), 박↔시간 계산(BPM·정지·딜레이·워프)
 src/style.css
 ```
 
@@ -83,7 +85,7 @@ src/style.css
 - 첫 화면은 타이틀: 가운데 원 안에 `Dropchart` 와 그 밑의 `Click to start`. 클릭(또는 Enter·Space, 파일 드롭)하면 그 원이 왼쪽으로 커지며 밀려나 곡 선택 화면의 호가 된다. 곡이 없으면 호 안에 파일 선택 안내가 나온다. 곡 선택에서 Esc 를 누르면 타이틀로 돌아간다(음악은 계속 나온다).
 - 기본 수록 곡 1개: Null Function (congusbongus, CC BY 4.0), 4K Hard 3.26성. 파일은 `public/songs/null-function/` (`audio.mp3`, `chart.osu`, `jacket.png`: 곡의 음량 변화를 원 둘레에 두른 자체 제작 그림, 채보에 적지 않고 불러올 때 배경으로 붙인다), 시작할 때 `src/main.ts` 가 불러와 목록에 넣는다. 타이틀 화면에서부터 이 곡의 미리듣기가 흐르고(브라우저가 자동 재생을 막으면 첫 클릭부터) 박자 효과가 뛴다. 곡 선택으로 넘어가도 같은 재생이 이어진다. 마지막으로 플레이한 곡·난이도를 설정(`last`)에 기억해 두고, 다음 접속 때는 그 곡이 선택된 채로 타이틀에서 흐른다(보관함에서 지워졌으면 기본 곡). 시작할 때 그 곡의 파일만 먼저 읽어 재생하고 나머지는 그 뒤에 하나씩 읽는다.
 - 타이틀은 세 상태를 거친다(body 클래스). `loading`: 첫 곡을 불러오는 동안 원이 작고(지름 30u) `Dropchart` 글자 없이 원 가운데에 `Loading 42%`(기본 곡 음원 내려받기 진행률). `asleep`: 브라우저가 자동 재생을 막았을 때 같은 작은 원에 `Click for sound`, 첫 클릭(또는 Enter·Space)은 소리만 켜고 타이틀에 머문다. 두 상태를 벗어나면 원이 제 크기(64u)로 커지며 `Dropchart` 글자가 나타나고 문구가 그 밑으로 내려간다. 둘 다 아니면 `Click to start` 이고 클릭하면 곡 선택으로 간다. 자동 재생이 허용된 브라우저에서는 `asleep` 을 건너뛴다. 로딩이 10초를 넘으면 그냥 연다.
-- `.osz`/`.osu` 를 끌어다 놓으면 마니아 난이도만 골라 곡 선택 화면으로 넘어간다.
+- `.osz`/`.osu` 를 끌어다 놓으면 마니아 난이도만 골라 곡 선택 화면으로 넘어간다. 한 번에 여러 파일·폴더를 놓아도 된다.
 - 곡 선택: 위/아래·휠·클릭으로 곡, 좌/우·칩 클릭으로 난이도. 자켓은 채보의 배경 이미지를 원본 색 그대로.
 - 곡 정보 칸은 위에서부터 쌓는다: 자켓은 곡과 상관없이 항상 같은 자리(위에서 13u)에 뜬다. 난이도 칩은 세 줄까지만 보이고 넘치면 그 안에서 세로로 스크롤된다(고른 칩이 보이도록 따라간다).
 - 난이도 칩에 별점을 붙이고 별점 순으로 늘어놓는다. 곡 정보(노트 수·롱노트 수·길이·별점·BPM·OD·HP)는 lazer 곡 선택 화면과 같은 기준으로 적는다: 길이는 첫 노트부터 마지막 노트까지, 변속곡 BPM 은 `최소-최대 (mostly 주된 값)`. 별점은 불러올 때 `Ruleset.stars` 로 계산한다.
@@ -119,11 +121,18 @@ src/style.css
 - 체력 배율 계산은 lazer 소스와 줄 단위로 맞춰 봤다: 시작 시각은 첫 노트, 같은 시각의 노트는 파일에 적힌 순서(`Note.index`), HP 는 lazer 처럼 float 로 줄여서 계산, 롱노트는 머리·꼬리만 회복(몸통·롱노트 자체는 0). lazer 를 실제로 돌려 값을 대조하지는 못했다(이 기기에 .NET 없음).
 - 모바일은 지원하지 않는다(2026-12-12 결정). 터치 기기(`(hover: none) and (pointer: coarse)`)로 들어오면 `Desktop only` 안내만 보이고 곡을 불러오지 않는다. PC 의 좁은 창 배치는 따로 없다.
 - 넣은 파일은 보관함에 원본 그대로 저장되고, 시작할 때 다시 파싱해 목록을 채운다(파서가 바뀌어도 재import 불필요). 같은 파일(이름+크기)은 두 번 안 들어간다. 곡 정보의 `Remove` 를 두 번 누르면 지운다(기본 수록 곡은 못 지움). 첫 저장 때 영구 저장을 요청하고, 설정 화면에 사용량과 브라우저가 지울 수 있는지 적는다. 저장에 실패하면 그 곡은 이번 세션에만 남는다.
+- StepMania 심파일(`.sm`/`.ssc`): 곡 폴더·팩 폴더·zip 을 끌어다 놓거나, `.sm` 과 음원·그림을 같이 고르면 들어온다. 폴더와 낱개 파일은 무압축 zip 한 개로 묶어 보관함에 넣는다. 심파일이 든 폴더마다 한 곡이고(같은 폴더에 `.ssc` 가 있으면 그쪽), 팩은 여러 곡이 한 파일에 딸려서 `Remove` 가 그 파일의 곡을 전부 지운다. `#MUSIC`·배경이 비었거나 없는 파일이면 폴더 안의 음원·그림(bg → jacket → banner → 아무 그림)을 찾아 쓴다.
+- 지원하는 스타일은 dance-single(4K)·double(8K)·solo(6K)·threepanel(3K). pump·kb7·couple·routine 등은 건너뛴다. 난이도 칩은 `Novice/Easy/Medium/Hard/Expert/Edit`(single 이 아니면 앞에 `Double` 등)과 제작자가 적은 레벨 숫자. 별점은 없고 곡 정보에 `Level 9 / 11 mines`.
+- StepMania 규칙의 기준은 StepMania 5.1 기본 설정 + 기본 테마: 판정 범위 22.5/45/90/135/180ms(Flawless·Perfect·Great·Good·Bad), 0.5초 지나면 Miss, 누른 순간 그 줄에서 행 거리로 가장 가까운 노트를 판정, 같은 행의 노트는 다 맞혀야 한 번 판정(점프), 콤보는 Great 이상에서 노트 수만큼. 홀드는 머리를 맞힌 뒤 0.25초 넘게 떼면 NG, 롤은 0.5초 안에 다시 눌러야 한다. 지뢰는 90ms 안에 누르거나 누른 채 지나가면 맞는다. 리프트는 뗄 때 판정. 점수는 1억 만점, 정확도는 퍼센트 점수(3/2/1, 지뢰 -2), 등급은 AAAA~D-·F, 체력은 0.5 에서 시작해 0 이 되면 바로 실패.
+- 타이밍: BPM 변화·정지·딜레이·워프(.sm 의 음수 BPM·음수 정지 포함)·`#SCROLLS`·`#FAKES`, `.ssc` 의 채보별 타이밍. 전역 오프셋은 StepMania 기본값(+8ms). 워프 안의 노트는 버리고, `#SPEEDS` 는 무시한다.
+- StepMania 와 다른 점: 화살표가 아니라 이 화면의 막대 노트로, 위가 아니라 아래로 떨어진다(스크롤 속도는 설정 값). 지뢰는 원 안에 X, 리프트는 테두리만, 롤은 몸통에 줄무늬. 마디선·타격음·osu 스킨의 지뢰 그림은 없다. Good·Bad 로 친 노트는 원 게임처럼 남아서 지나가는데, 여기서는 놓친 노트처럼 옅게 그린다. 실패 방식은 즉시 실패로 가정했다(기본값을 소스에서 확인하지 못함).
+- StepMania 검증은 직접 만든 시험용 심파일과 스크립트 계산으로만 했다. 실제 배포 팩이나 StepMania 실행 결과와 대조하지 않았다.
 
 ## 다음 할 일
 
 1. osu!mania 마무리: 실제 `.osz` 로 검증(체력 배율을 lazer 값과 대조)
-4. 포맷 추가: `.sm`/`.ssc`, `.qua`
+2. StepMania 마무리: 실제 팩으로 검증, 화살표 노트·업스크롤 여부 결정
+4. 포맷 추가: `.qua`
 5. 기본 수록 곡 늘리기 (지금 1곡)
 
 ## 게임별 규칙
@@ -131,6 +140,7 @@ src/style.css
 채보 포맷마다 원 게임의 판정·점수를 그대로 따른다. 규칙은 `src/rules/` 에 게임당 파일 하나, 엔진은 `Ruleset` 인터페이스만 본다.
 
 - osu!mania: 기준은 osu!lazer (ppy/osu, MIT). stable 은 비공개라 기준으로 삼지 않는다. 옮긴 내용은 `THIRD_PARTY_NOTICES.md` 에 고지.
+- StepMania: 기준은 StepMania 5.1 (stepmania/stepmania, MIT 계열 허용 라이선스) 의 dance 게임 기본 설정과 기본 테마 수치. 같은 식으로 고지.
 
 ## 미정
 

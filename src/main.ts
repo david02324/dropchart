@@ -1,5 +1,6 @@
 import { byId, say } from './dom.ts'
-import { collect, importBytes } from './import.ts'
+import type { ChartSet } from './chart.ts'
+import { bundle, collect, importBytes } from './import.ts'
 import { known, storeFile, storedFile, storedIds } from './library.ts'
 import { keepOffline, startInstall } from './install.ts'
 import { applyMute, onPreview } from './preview.ts'
@@ -17,8 +18,67 @@ byId<HTMLAnchorElement>('licences').href = URL.createObjectURL(new Blob([notices
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
 
-async function take(files: Iterable<File>) {
-  for (const file of files) {
+const PACKED = /\.(osz|zip|osk)$/i
+const SIMFILE = /\.(sm|ssc)$/i
+
+interface Dropped {
+  path: string
+  file: File
+}
+
+function adopt(mark: string, sets: ChartSet[], stored: number | undefined): ChartSet[] {
+  const playable = sets.filter((set) => set.charts.length > 0)
+  for (const set of playable) {
+    set.origin = mark
+    set.mark = set.folder ? `${mark}#${set.folder}` : mark
+    set.stored = stored
+  }
+  return playable
+}
+
+async function takeChart(name: string, data: Uint8Array) {
+  const mark = `${name}/${data.length}`
+  if (known.has(mark)) {
+    say(`${name} is already in the library`)
+    return
+  }
+  const sets = await importBytes(name, data)
+  const skipped = sets.reduce((sum, set) => sum + set.skipped, 0)
+  if (!sets.some((set) => set.charts.length > 0)) {
+    say(skipped ? `No playable charts in ${name}. ${skipped} in unsupported modes.` : `No playable charts in ${name}`)
+    return
+  }
+  known.add(mark)
+  const playable = adopt(mark, sets, await storeFile(name, data))
+  playable.forEach((set, at) => addSet(set, false, at === 0))
+  showPanel('')
+  const amount = playable.length > 1 ? `Imported ${playable.length} songs.` : 'Imported.'
+  if (playable[0].stored === undefined) say('Imported for this session only. The browser would not save it.')
+  else say(skipped ? `${amount} ${skipped} charts in unsupported modes skipped.` : amount)
+}
+
+async function take(dropped: Dropped[]) {
+  const folders = new Map<string, Dropped[]>()
+  const loose: Dropped[] = []
+  for (const item of dropped) {
+    const cut = item.path.indexOf('/')
+    if (cut < 0) loose.push(item)
+    else folders.set(item.path.slice(0, cut), [...(folders.get(item.path.slice(0, cut)) ?? []), item])
+  }
+  const simfile = loose.find((item) => SIMFILE.test(item.path))
+  const groups: [string, Dropped[]][] = [...folders].map(([name, items]) => [`${name}.zip`, items.map((item) => ({ path: item.path.slice(name.length + 1), file: item.file }))])
+  const single = loose.filter((item) => !simfile || PACKED.test(item.path))
+  if (simfile) groups.push([`${simfile.path.replace(SIMFILE, '')}.zip`, loose.filter((item) => !PACKED.test(item.path))])
+  for (const [name, items] of groups) {
+    say(`Reading ${name.replace(/\.zip$/, '')}`)
+    try {
+      const files = await Promise.all(items.map(async (item): Promise<[string, Uint8Array]> => [item.path, new Uint8Array(await item.file.arrayBuffer())]))
+      await takeChart(name, bundle(files))
+    } catch (error) {
+      say(error instanceof Error ? error.message : `Could not read ${name}`)
+    }
+  }
+  for (const { file } of single) {
     say(`Reading ${file.name}`)
     try {
       const data = new Uint8Array(await file.arrayBuffer())
@@ -29,27 +89,45 @@ async function take(files: Iterable<File>) {
         say(!skin ? `${file.name} is already here. It is on now.` : skin.id < 0 ? `${skin.name} is on for this session only. The browser would not save it.` : `${skin.name} is on.`)
         continue
       }
-      const mark = `${file.name}/${data.length}`
-      if (known.has(mark)) {
-        say(`${file.name} is already in the library`)
-        continue
-      }
-      const set = await importBytes(file.name, data)
-      if (set.charts.length === 0) {
-        say(`No osu!mania charts in ${file.name}`)
-        continue
-      }
-      known.add(mark)
-      set.mark = mark
-      set.stored = await storeFile(file.name, data)
-      addSet(set)
-      showPanel('')
-      if (set.stored === undefined) say('Imported for this session only. The browser would not save it.')
-      else say(set.skipped ? `Imported. ${set.skipped} non-mania difficulties skipped.` : 'Imported.')
+      await takeChart(file.name, data)
     } catch (error) {
       say(error instanceof Error ? error.message : `Could not read ${file.name}`)
     }
   }
+}
+
+function walk(entry: FileSystemEntry, into: Promise<Dropped>[], pending: Promise<void>[]) {
+  if (entry.isFile) {
+    into.push(new Promise((resolve, reject) => (entry as FileSystemFileEntry).file((file) => resolve({ path: entry.fullPath.replace(/^\//, ''), file }), reject)))
+    return
+  }
+  const reader = (entry as FileSystemDirectoryEntry).createReader()
+  const more = (): Promise<void> =>
+    new Promise((resolve, reject) =>
+      reader.readEntries((found) => {
+        if (found.length === 0) {
+          resolve()
+          return
+        }
+        for (const child of found) walk(child, into, pending)
+        more().then(resolve, reject)
+      }, reject),
+    )
+  pending.push(more())
+}
+
+async function dropped(items: DataTransferItemList): Promise<Dropped[]> {
+  const files: Promise<Dropped>[] = []
+  const pending: Promise<void>[] = []
+  for (const item of items) {
+    if (item.kind !== 'file') continue
+    const entry = item.webkitGetAsEntry()
+    const file = entry ? null : item.getAsFile()
+    if (entry) walk(entry, files, pending)
+    else if (file) files.push(Promise.resolve({ path: file.name, file }))
+  }
+  for (let at = 0; at < pending.length; at++) await pending[at]
+  return Promise.all(files)
 }
 
 const adder = byId('adder')
@@ -135,7 +213,8 @@ window.addEventListener('drop', (event) => {
   event.preventDefault()
   depth = 0
   overlay.classList.remove('on')
-  if (event.dataTransfer?.files.length) void take([...event.dataTransfer.files])
+  const items = event.dataTransfer?.items
+  if (items?.length) void dropped(items).then(take, () => say('Could not read the dropped files'))
 })
 
 const state = document.body.classList
@@ -177,7 +256,7 @@ window.addEventListener('keydown', (event) => {
 })
 
 input.addEventListener('change', () => {
-  if (input.files?.length) void take([...input.files])
+  if (input.files?.length) void take([...input.files].map((file) => ({ path: file.name, file })))
   input.value = ''
 })
 
@@ -233,12 +312,11 @@ async function restore(id: number) {
   const file = await storedFile(id)
   if (!file) return
   try {
-    const set = await importBytes(file.name, file.bytes)
-    if (set.charts.length === 0) return
-    set.mark = `${file.name}/${file.bytes.length}`
-    known.add(set.mark)
-    set.stored = file.id
-    addSet(set, true, false)
+    const mark = `${file.name}/${file.bytes.length}`
+    const sets = adopt(mark, await importBytes(file.name, file.bytes), file.id)
+    if (sets.length === 0) return
+    known.add(mark)
+    for (const set of sets) addSet(set, true, false)
   } catch {
     return
   }

@@ -9,6 +9,7 @@ import { startOptions } from './options.ts'
 import { startPulse } from './pulse.ts'
 import { showResult } from './result.ts'
 import { osuMania } from './rules/osu.ts'
+import { stepMania } from './rules/stepmania.ts'
 import type { Ruleset } from './rules/ruleset.ts'
 import { best, plays, saveScore } from './scores.ts'
 import { save, settings } from './settings.ts'
@@ -25,7 +26,7 @@ const FALLOFF = [1, 1, 0.6, 0.25]
 const SWAP = 140
 const WHEEL_STEP = 50
 const WHEEL_GAP = 70
-const RULES: Record<Chart['format'], Ruleset> = { osu: osuMania }
+const RULES: Record<Chart['format'], Ruleset> = { osu: osuMania, sm: stepMania }
 const AUTO = import.meta.env.DEV && new URLSearchParams(location.search).has('auto')
 
 interface Entry {
@@ -54,10 +55,6 @@ let swap = 0
 let scrolled = 0
 let scrollAt = 0
 let busy = false
-
-function amount(value: number): string {
-  return String(Math.round(value * 10) / 10)
-}
 
 function plural(value: number, unit: string): string {
   return `${value.toLocaleString('en-US')} ${unit}${value === 1 ? '' : 's'}`
@@ -115,14 +112,14 @@ function paint() {
   creator.textContent = chart.creator ? `Charted by ${chart.creator}` : ''
   if (!busy && !quiet) preview(entry.set, chart)
   showRemove()
-  const holds = chart.notes.filter((note) => note.end !== undefined).length
-  const taps = chart.notes.length - holds
+  const holds = chart.notes.filter((note) => note.end !== undefined && note.kind !== 'fake').length
+  const taps = chart.notes.filter((note) => note.end === undefined && note.kind !== 'mine' && note.kind !== 'fake').length
   const length = chart.notes.length ? chart.duration - chart.notes[0].time : 0
   const facts = [
     RULES[chart.format].name,
     `${chart.keys}K / ${plural(taps, 'note')} / ${plural(holds, 'hold')}`,
     `${clock(Math.round(length))} / ${tempo(chart)} BPM`,
-    `${(chart.stars ?? 0).toFixed(2)} stars / OD ${amount(chart.od)} / HP ${amount(chart.hp)}`,
+    RULES[chart.format].facts(chart),
   ]
   const top = best(chart.hash)
   facts.push(
@@ -134,7 +131,7 @@ function paint() {
   diffs.replaceChildren(
     ...entry.set.charts.map((item, at) => {
       const chip = el('li', at === entry.chart ? 'diff on' : 'diff', item.version || 'Untitled')
-      chip.append(el('span', '', (item.stars ?? 0).toFixed(2)))
+      chip.append(el('span', '', RULES[item.format].rating(item)))
       const record = best(item.hash)
       if (record) chip.append(el('span', 'diff-rank', record.rank))
       chip.addEventListener('click', () => pick(at))
@@ -333,18 +330,24 @@ removeButton.addEventListener('click', () => {
   const entry = entries[index]
   removeButton.blur()
   if (!entry || entry.set.bundled || busy) return
+  const stored = entry.set.stored
+  const victims = stored === undefined ? [entry] : entries.filter((other) => other.set.stored === stored)
   if (!armed) {
     armed = true
-    removeButton.textContent = 'Click again to remove'
+    removeButton.textContent = victims.length > 1 ? `Click again to remove all ${victims.length} songs from this file` : 'Click again to remove'
     return
   }
-  if (entry.set.stored !== undefined) void forgetFile(entry.set.stored)
-  if (entry.set.mark) known.delete(entry.set.mark)
-  for (const url of entry.art.values()) URL.revokeObjectURL(url)
-  entries.splice(index, 1)
-  entry.node.style.opacity = '0'
-  window.setTimeout(() => entry.node.remove(), 320)
-  index = Math.min(index, entries.length - 1)
+  if (stored !== undefined) void forgetFile(stored)
+  known.delete(entry.set.origin ?? entry.set.mark ?? '')
+  for (const victim of victims) {
+    for (const url of victim.art.values()) URL.revokeObjectURL(url)
+    const at = entries.indexOf(victim)
+    entries.splice(at, 1)
+    if (at < index) index--
+    victim.node.style.opacity = '0'
+    window.setTimeout(() => victim.node.remove(), 320)
+  }
+  index = Math.max(0, Math.min(index, entries.length - 1))
   count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
   if (entries.length === 0) {
     index = 0

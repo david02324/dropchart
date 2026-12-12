@@ -45,8 +45,21 @@ interface AutoEvent {
 function autoEvents(chart: Chart): AutoEvent[] {
   const events: AutoEvent[] = []
   for (const note of chart.notes) {
+    if (note.kind === 'mine' || note.kind === 'fake') continue
+    if (note.kind === 'lift') {
+      events.push({ time: note.time - 40, lane: note.lane, down: true })
+      events.push({ time: note.time, lane: note.lane, down: false })
+      continue
+    }
+    if (note.kind === 'roll' && note.end !== undefined) {
+      for (let time = note.time; time < note.end; time += 200) {
+        events.push({ time, lane: note.lane, down: true })
+        events.push({ time: Math.min(note.end, time + 30), lane: note.lane, down: false })
+      }
+      continue
+    }
     events.push({ time: note.time, lane: note.lane, down: true })
-    events.push({ time: note.end ?? note.time + 60, lane: note.lane, down: false })
+    events.push({ time: note.end ?? note.time + (chart.format === 'sm' ? 30 : 60), lane: note.lane, down: false })
   }
   return events.sort((a, b) => a.time - b.time || Number(a.down) - Number(b.down))
 }
@@ -127,7 +140,7 @@ export async function play(
   const voices = new Map<string, AudioBuffer>()
   const noteSounds: string[][][] = layout.map(() => [])
   const noteVolumes: number[][] = layout.map(() => [])
-  if (settings.hitsounds) {
+  if (settings.hitsounds && chart.format === 'osu') {
     const SETS = ['normal', 'normal', 'soft', 'drum']
     const ADDITIONS: [number, string][] = [[2, 'whistle'], [4, 'finish'], [8, 'clap']]
     const sources = new Map<string, Uint8Array>()
@@ -307,6 +320,27 @@ export async function play(
         if (y < -NOTE_HEIGHT) break
         if (object.done && object.hit) continue
         ctx.globalAlpha = object.missed ? 0.3 : 1
+        if (object.kind === 'mine') {
+          const radius = NOTE_HEIGHT * 0.55
+          const cx = x + w / 2
+          const cy = y - NOTE_HEIGHT / 2
+          ctx.strokeStyle = INK
+          ctx.lineWidth = 2
+          ctx.beginPath()
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+          ctx.moveTo(cx - radius * 0.45, cy - radius * 0.45)
+          ctx.lineTo(cx + radius * 0.45, cy + radius * 0.45)
+          ctx.moveTo(cx + radius * 0.45, cy - radius * 0.45)
+          ctx.lineTo(cx - radius * 0.45, cy + radius * 0.45)
+          ctx.stroke()
+          continue
+        }
+        if (object.kind === 'lift') {
+          ctx.strokeStyle = INK
+          ctx.lineWidth = 2
+          ctx.strokeRect(x + 1, y - NOTE_HEIGHT + 1, w - 2, NOTE_HEIGHT - 2)
+          continue
+        }
         if (object.end !== undefined) {
           if (object.holding && !object.missed) {
             y = Math.min(y, hitY)
@@ -315,6 +349,10 @@ export async function play(
           const top = Math.min(yOf(object.end), y) - NOTE_HEIGHT
           ctx.fillStyle = object.holding && !object.missed ? MUTE : BODY
           ctx.fillRect(x + 6, top, w - 12, y - top)
+          if (object.kind === 'roll') {
+            ctx.fillStyle = PAPER
+            for (let line = y - NOTE_HEIGHT - 8; line > top; line -= 10) ctx.fillRect(x + 6, line, w - 12, 3)
+          }
         }
         ctx.fillStyle = INK
         ctx.fillRect(x, y - NOTE_HEIGHT, w, NOTE_HEIGHT)
@@ -510,6 +548,19 @@ export async function play(
             ctx.restore()
           } else ctx.drawImage(image, x, bottom - h, w, h)
           return h
+        }
+        if (object.kind === 'mine') {
+          const radius = Math.min(w, NOTE_HEIGHT * scale * 2) * 0.3
+          ctx.strokeStyle = '#fff'
+          ctx.lineWidth = Math.max(2, 2 * scale)
+          ctx.beginPath()
+          ctx.arc(x + w / 2, y - radius, radius, 0, Math.PI * 2)
+          ctx.moveTo(x + w / 2 - radius * 0.45, y - radius * 1.45)
+          ctx.lineTo(x + w / 2 + radius * 0.45, y - radius * 0.55)
+          ctx.moveTo(x + w / 2 + radius * 0.45, y - radius * 1.45)
+          ctx.lineTo(x + w / 2 - radius * 0.45, y - radius * 0.55)
+          ctx.stroke()
+          continue
         }
         if (object.end === undefined) {
           stamp(column.note, y, false)
@@ -960,9 +1011,10 @@ export async function play(
       }
       session.advance(time)
       for (const judged of session.drain()) {
+        if (judged.flash ?? judged.tier !== 'miss') flashAt[judged.lane] = time
+        if (judged.quiet) continue
         judgeText = labels.get(judged.tier) ?? judged.tier
         judgeTier = judged.tier
-        if (judged.tier !== 'miss') flashAt[judged.lane] = time
         judgeAt = time
       }
       if (session.combo !== comboWas) {

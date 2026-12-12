@@ -34,6 +34,10 @@ interface Obj extends ObjectView {
   body: 'held' | 'broken' | null
 }
 
+function amount(value: number): string {
+  return String(Math.round(value * 10) / 10)
+}
+
 export function hitWindows(od: number): Record<Result, number> {
   const windows = {} as Record<Result, number>
   for (const tier of ORDER) {
@@ -337,5 +341,7 @@ export const osuMania: Ruleset = {
   tiers: TIERS,
   maxScore: 1000000,
   stars: osuStars,
+  rating: (chart) => (chart.stars ?? 0).toFixed(2),
+  facts: (chart) => `${(chart.stars ?? 0).toFixed(2)} stars / OD ${amount(chart.od)} / HP ${amount(chart.hp)}`,
   start,
 }

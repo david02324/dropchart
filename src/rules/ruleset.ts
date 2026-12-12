@@ -9,12 +9,15 @@ export interface Judged {
   lane: number
   tier: string
   offset: number
+  quiet?: boolean
+  flash?: boolean
 }
 
 export interface ObjectView {
   start: number
   end?: number
   lane: number
+  kind?: string
   hit: boolean
   missed: boolean
   holding: boolean
@@ -44,5 +47,7 @@ export interface Ruleset {
   tiers: Tier[]
   maxScore: number
   stars(chart: Chart): number
+  rating(chart: Chart): string
+  facts(chart: Chart): string
   start(chart: Chart): Session
 }
