@@ -1006,14 +1006,19 @@ export async function play(
       window.removeEventListener('resize', resize)
       gain.gain.setTargetAtTime(0, audio.currentTime, FADE / 4000)
       window.setTimeout(() => void audio.close(), FADE)
+      if (result === 'retry') {
+        screen.classList.remove('failing')
+        backdrop?.close()
+        resolve(result)
+        return
+      }
       screen.classList.remove('on')
       window.setTimeout(() => screen.classList.remove('failing'), FADE)
       window.setTimeout(() => {
         backdrop?.close()
         back.classList.remove('on')
       }, FADE)
-      if (result === 'retry') window.setTimeout(() => resolve(result), FADE + 30)
-      else resolve(result)
+      resolve(result)
     }
 
     function tick(now: number) {

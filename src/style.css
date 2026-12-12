@@ -920,11 +920,12 @@ html.skinned #play.on:not(.halt) * {
 }
 
 #field {
-  transition: opacity 2500ms ease-out;
+  transition: opacity var(--fade);
 }
 
 #play.failing #field {
   opacity: 0.35;
+  transition: opacity 2500ms ease-out;
 }
 
 #field,
