@@ -11,7 +11,7 @@ export interface Settings {
   keys: Record<string, string[]>
   last?: { mark: string; version: string; stored?: number }
   skin?: number
-  skins: { id: number; name: string }[]
+  skins: { id: number; name: string; mark?: string }[]
   hitsounds: boolean
 }
 

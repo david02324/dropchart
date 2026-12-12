@@ -388,11 +388,17 @@ export function prepare(skin: Skin, keys: number): Promise<StageLook> {
 let current: Skin | undefined
 let session = 0
 
-export async function addSkin(name: string, data: Uint8Array): Promise<Skin> {
+export async function addSkin(name: string, data: Uint8Array): Promise<Skin | undefined> {
+  const mark = `${name}/${data.length}`
+  const had = settings.skins.find((skin) => skin.mark === mark)
+  if (had) {
+    selectSkin(had.id)
+    return undefined
+  }
   const parsed = await parseSkin(name, data, 0)
   try {
     parsed.id = Number(await run(STORE, 'readwrite', (store) => store.add({ name, bytes: data })))
-    settings.skins.push({ id: parsed.id, name: parsed.name })
+    settings.skins.push({ id: parsed.id, name: parsed.name, mark })
   } catch {
     parsed.id = --session
   }

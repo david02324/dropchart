@@ -8,7 +8,7 @@ import { addSet, enter, go, hush, resume } from './select.ts'
 import { loadScores } from './scores.ts'
 import { settings } from './settings.ts'
 import { addSkin } from './skin.ts'
-import { showSkins } from './options.ts'
+import { showSkins, startSkins } from './skins.ts'
 
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
@@ -21,7 +21,8 @@ async function take(files: Iterable<File>) {
       if (/\.osk$/i.test(file.name)) {
         const skin = await addSkin(file.name, data)
         showSkins()
-        say(skin.id < 0 ? `Skin ${skin.name} is on for this session only.` : `Skin ${skin.name} is on. Change it in Settings.`)
+        showPanel('skins')
+        say(!skin ? `${file.name} is already here. It is on now.` : skin.id < 0 ? `${skin.name} is on for this session only. The browser would not save it.` : `${skin.name} is on.`)
         continue
       }
       const mark = `${file.name}/${data.length}`
@@ -56,6 +57,8 @@ definePanel('adding', (on) => {
   addToggle.blur()
   if (on) say('')
 })
+
+startSkins()
 
 addToggle.addEventListener('click', () => showPanel(openPanel() === 'adding' ? '' : 'adding'))
 

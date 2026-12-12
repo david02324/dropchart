@@ -4,13 +4,7 @@ import { applyVolume } from './preview.ts'
 import { usage } from './library.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { bindingFor, save, settings } from './settings.ts'
-import { removeSkin, selectSkin } from './skin.ts'
-
-let paintSkins = () => {}
-
-export function showSkins() {
-  paintSkins()
-}
+import { onSkins } from './skins.ts'
 
 const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
@@ -70,37 +64,20 @@ export function startOptions() {
   showVideo()
 
   const skinName = el('button', 'add meta', '')
-  const skinRemove = el('button', 'add meta', 'Remove')
-  const skinNote = el('p', 'meta option-note', '')
-  const skinRow = el('div', 'option-keys')
-  skinRow.append(skinName, skinRemove)
+  skinName.setAttribute('type', 'button')
   const sounds = el('button', 'add meta', '')
   sounds.setAttribute('type', 'button')
-  paintSkins = () => {
-    const active = settings.skins.find((skin) => skin.id === settings.skin)
-    skinName.textContent = active ? active.name : 'Default'
-    skinRemove.classList.toggle('gone', !active)
+  const paintSkins = () => {
+    skinName.textContent = settings.skins.find((skin) => skin.id === settings.skin)?.name ?? 'Default'
     sounds.textContent = settings.hitsounds ? 'On' : 'Off'
-    skinNote.textContent = active
-      ? 'The skin sets lane width and line height.'
-      : settings.skins.length > 0
-        ? 'Click the name to switch skins.'
-        : 'Add an .osk file to use an osu!mania skin.'
   }
-  skinName.addEventListener('click', () => {
-    const order: (number | undefined)[] = [undefined, ...settings.skins.map((skin) => skin.id)]
-    selectSkin(order[(order.indexOf(settings.skin) + 1) % order.length])
-    paintSkins()
-  })
-  skinRemove.addEventListener('click', () => {
-    if (settings.skin !== undefined) removeSkin(settings.skin)
-    paintSkins()
-  })
+  skinName.addEventListener('click', () => showPanel('skins'))
   sounds.addEventListener('click', () => {
     settings.hitsounds = !settings.hitsounds
     save()
     paintSkins()
   })
+  onSkins(paintSkins)
   paintSkins()
 
   const fewer = el('button', 'add meta', 'Fewer')
@@ -165,8 +142,7 @@ export function startOptions() {
     row('Audio offset', offset.input, offset.value),
     el('p', 'meta option-note', 'Hitting late? Raise the offset. Hitting early? Lower it.'),
     row('Background video', video),
-    row('Skin', skinRow),
-    skinNote,
+    row('Skin', skinName),
     row('Hit sounds', sounds),
     row('Keys', picker),
     slots,

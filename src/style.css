@@ -258,6 +258,7 @@ body:not(.loading):not(.asleep) .start .when-ready {
 }
 
 .library.settings .disc,
+.library.skins .disc,
 .library.adding .disc {
   left: 50%;
   width: calc(88 * var(--u));
@@ -269,6 +270,9 @@ body.library.settings .stage .info,
 body.library.settings .stage .wheel,
 body.library.settings .select-foot,
 body.library.adding .stage .info,
+body.library.skins .stage .info,
+body.library.skins .stage .wheel,
+body.library.skins .select-foot,
 body.library.adding .stage .wheel,
 body.library.adding .select-foot {
   opacity: 0;
@@ -291,7 +295,8 @@ body.library.adding .select-foot {
 }
 
 .settings .options:not(.adder),
-.adding .adder {
+.skins .options.skins,
+.adding .adder:not(.skins) {
   opacity: 1;
   pointer-events: auto;
   transition-delay: 420ms;
@@ -300,6 +305,58 @@ body.library.adding .select-foot {
 .adder {
   align-items: flex-start;
   gap: calc(2.6 * var(--u));
+}
+
+.skins {
+  align-items: stretch;
+}
+
+.skins .pick {
+  align-self: flex-start;
+}
+
+.skin-list {
+  max-height: calc(26 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.skin-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.skin-name {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    background var(--fade),
+    color var(--fade);
+}
+
+.skin-name.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.skin-line .add {
+  flex: none;
+  margin-right: 4px;
 }
 
 .adder-notes {
@@ -653,7 +710,7 @@ body.library.adding .select-foot {
   gap: 6px;
 }
 
-.library:not(.settings):not(.adding) .outlink {
+.library:not(.settings):not(.adding):not(.skins) .outlink {
   pointer-events: auto;
 }
 
