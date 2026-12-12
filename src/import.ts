@@ -83,7 +83,7 @@ function collectSm(source: string, entries: [string, Uint8Array][]): ChartSet[] 
   return sets
 }
 
-function read(bytes: Uint8Array): string {
+export function read(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {
@@ -109,13 +109,14 @@ function collectBms(source: string, entries: [string, Uint8Array][]): ChartSet[]
       const chart = parseBms(read(bytes), name.slice(folder.length).replace(BMS, ''))
       if (chart) {
         chart.hash = digest(bytes)
+        chart.file = name.slice(folder.length).toLowerCase()
         charts.push(chart)
       } else skipped++
     }
     const files = new Map<string, Uint8Array>()
     for (const [path, data] of entries) {
       const clean = path.replace(/\\/g, '/')
-      if (!clean.startsWith(folder) || BMS.test(clean) || clean.endsWith('/')) continue
+      if (!clean.startsWith(folder) || clean.endsWith('/')) continue
       const name = clean.slice(folder.length)
       files.set(name.toLowerCase(), data)
       if (/^[\u0000-\u00ff]*[\u0080-\u00ff][\u0000-\u00ff]*$/.test(name)) files.set(new TextDecoder('shift_jis').decode(Uint8Array.from(name, (letter) => letter.charCodeAt(0))).toLowerCase(), data)

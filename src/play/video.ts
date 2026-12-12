@@ -1,5 +1,5 @@
 export interface Backdrop {
-  draw(ctx: CanvasRenderingContext2D, width: number, height: number, time: number, still?: boolean): void
+  draw(ctx: CanvasRenderingContext2D, width: number, height: number, time: number, still?: boolean, whole?: boolean): void
   close(): void
 }
 
@@ -43,9 +43,10 @@ function cover(
   sourceHeight: number,
   width: number,
   height: number,
+  whole = false,
 ) {
   if (!sourceWidth || !sourceHeight) return
-  const scale = Math.max(width / sourceWidth, height / sourceHeight)
+  const scale = (whole ? Math.min : Math.max)(width / sourceWidth, height / sourceHeight)
   const w = sourceWidth * scale
   const h = sourceHeight * scale
   ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h)
@@ -198,7 +199,7 @@ async function decoded(stream: Stream): Promise<Backdrop | string> {
   decoder.configure(config)
 
   return {
-    draw(ctx, width, height, time) {
+    draw(ctx, width, height, time, _still, whole) {
       if (closed) return
       while (fed < samples.length && decoder.decodeQueueSize + frames.length < QUEUE) {
         const sample = samples[fed]
@@ -215,7 +216,7 @@ async function decoded(stream: Stream): Promise<Backdrop | string> {
         current?.close()
         current = frames.shift()!.frame
       }
-      if (current) cover(ctx, current, current.displayWidth, current.displayHeight, width, height)
+      if (current) cover(ctx, current, current.displayWidth, current.displayHeight, width, height, whole)
     },
     close() {
       closed = true
@@ -242,17 +243,17 @@ function native(bytes: Uint8Array, type: string): Promise<Backdrop | string> {
       'loadeddata',
       () =>
         resolve({
-          draw(ctx, width, height, time, still) {
+          draw(ctx, width, height, time, still, whole) {
             const wanted = time / 1000
             if (wanted < 0 || wanted > element.duration) return
             if (still) {
               if (!element.paused) element.pause()
-              cover(ctx, element, element.videoWidth, element.videoHeight, width, height)
+              cover(ctx, element, element.videoWidth, element.videoHeight, width, height, whole)
               return
             }
             if (element.paused) void element.play().catch(() => undefined)
             if (Math.abs(element.currentTime - wanted) > DRIFT) element.currentTime = wanted
-            cover(ctx, element, element.videoWidth, element.videoHeight, width, height)
+            cover(ctx, element, element.videoWidth, element.videoHeight, width, height, whole)
           },
           close() {
             element.pause()

@@ -1,4 +1,6 @@
 import { layoutId, type Chart, type ChartSet } from '../chart.ts'
+import { parseBms } from '../formats/bms.ts'
+import { read } from '../import.ts'
 import { byId, say } from '../dom.ts'
 import type { Ruleset, Session } from '../rules/ruleset.ts'
 import { keyLabel } from './keys.ts'
@@ -70,13 +72,17 @@ function autoEvents(chart: Chart): AutoEvent[] {
 
 export async function play(
   set: ChartSet,
-  chart: Chart,
+  listed: Chart,
   ruleset: Ruleset,
   auto: boolean,
   video: boolean,
   retries: number,
 ): Promise<Session | 'retry' | null> {
+  const sheet = listed.random && listed.file ? set.files.get(listed.file) : undefined
+  const rolled = sheet ? parseBms(read(sheet), listed.version) : null
+  const chart: Chart = rolled ? { ...rolled, hash: listed.hash, file: listed.file, version: listed.version } : listed
   const binding = bindingFor(layoutId(chart))
+  const owner: (string | undefined)[] = []
   const layout = binding?.slice(0, chart.keys)
   const spare = chart.scratch ? binding?.[chart.keys] : undefined
   const modified = binding?.some((code) => /^(Control|Alt)/.test(code)) ?? false
@@ -311,6 +317,7 @@ export async function play(
     ctx.drawImage(sprite, cx - half, cy - half, half * 2, half * 2)
   }
 
+  let place = { gaugeX: 32, gaugeY: 24, gaugeWidth: GAUGE, textX: 32, textY: 56 }
   const WARM_FRAMES = 4
   let warmed = 0
   let glow: CanvasGradient | undefined
@@ -332,15 +339,22 @@ export async function play(
       drawSkinned(look, time)
       return
     }
-    const special = chart.scratch ? 0 : chart.keys % 2 === 1 ? chart.keys >> 1 : -1
-    const wide = chart.scratch ? 1.5 : 2
-    const units = COLUMN * (chart.keys + (special < 0 ? 0 : wide - 1))
-    const scale = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT, (width * 0.9) / units)
-    const fieldWidth = units * scale
-    const left = Math.round((width - fieldWidth) / 2)
-    const widths = layout!.map((_, lane) => COLUMN * scale * (lane === special ? wide : 1))
+    const special = chart.keys % 2 === 1 ? chart.keys >> 1 : -1
+    const units = COLUMN * (chart.keys + (special < 0 ? 0 : 1))
+    const stage = chart.scratch ? Math.min(width / 1280, height / 720) : 0
+    const stageX = (width - 1280 * stage) / 2
+    const stageY = (height - 720 * stage) / 2
+    const scale = stage || Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT, (width * 0.9) / units)
+    const widths = layout!.map((_, lane) => (stage ? (lane === 0 ? 70 : lane % 2 === 1 ? 50 : 40) * stage : COLUMN * scale * (lane === special ? 2 : 1)))
+    const fieldWidth = widths.reduce((sum, value) => sum + value, 0)
+    const left = Math.round(stage ? stageX + 20 * stage : (width - fieldWidth) / 2)
     const starts = widths.map((_, lane) => left + widths.slice(0, lane).reduce((sum, value) => sum + value, 0))
-    const hitY = Math.round(height - Math.max(70, (height * settings.line) / 100))
+    const TALL = stage ? 12 * stage : NOTE_HEIGHT
+    const hitY = stage ? Math.round(stageY + 580 * stage) : Math.round(height - Math.max(70, (height * settings.line) / 100))
+    if (stage) {
+      if (bga) bga.frame = { x: stageX + 440 * stage, y: stageY + 20 * stage, w: 800 * stage, h: 650 * stage }
+      place = { gaugeX: left, gaugeY: stageY + 672 * stage, gaugeWidth: fieldWidth, textX: stageX + 460 * stage, textY: stageY + 20 * stage + 36 }
+    }
     const here = position(time)
     const yOf = (at: number) => hitY - ((position(at) - here) / TIME_RANGE) * hitY
 
@@ -387,24 +401,24 @@ export async function play(
       const w = widths[lane] - 5
       while (drawFrom[lane] < objects.length) {
         const object = objects[drawFrom[lane]]
-        if (yOf(object.end ?? object.start) - NOTE_HEIGHT <= height && !(object.done && object.hit)) break
+        if (yOf(object.end ?? object.start) - TALL <= height && !(object.done && object.hit)) break
         drawFrom[lane]++
       }
       for (let at = drawFrom[lane]; at < objects.length; at++) {
         const object = objects[at]
         let y = yOf(object.start)
-        if (y < -NOTE_HEIGHT) break
+        if (y < -TALL) break
         if (object.done && object.hit) continue
         ctx.globalAlpha = object.missed ? 0.3 : 1
         if (object.kind === 'mine') {
-          const radius = NOTE_HEIGHT * 0.55
-          stampMine(x + w / 2, y - NOTE_HEIGHT / 2, radius, 2, INK)
+          const radius = TALL * 0.55
+          stampMine(x + w / 2, y - TALL / 2, radius, 2, INK)
           continue
         }
         if (object.kind === 'lift') {
           ctx.strokeStyle = INK
           ctx.lineWidth = 2
-          ctx.strokeRect(x + 1, y - NOTE_HEIGHT + 1, w - 2, NOTE_HEIGHT - 2)
+          ctx.strokeRect(x + 1, y - TALL + 1, w - 2, TALL - 2)
           continue
         }
         if (object.end !== undefined) {
@@ -412,16 +426,16 @@ export async function play(
             y = Math.min(y, hitY)
             gripped[lane] = true
           }
-          const top = Math.min(yOf(object.end), y) - NOTE_HEIGHT
+          const top = Math.min(yOf(object.end), y) - TALL
           ctx.fillStyle = object.holding && !object.missed ? MUTE : BODY
           ctx.fillRect(x + 6, top, w - 12, y - top)
           if (object.kind === 'roll') {
             ctx.fillStyle = PAPER
-            for (let line = y - NOTE_HEIGHT - 8; line > top; line -= 10) ctx.fillRect(x + 6, line, w - 12, 3)
+            for (let line = y - TALL - 8; line > top; line -= 10) ctx.fillRect(x + 6, line, w - 12, 3)
           }
         }
         ctx.fillStyle = INK
-        ctx.fillRect(x, y - NOTE_HEIGHT, w, NOTE_HEIGHT)
+        ctx.fillRect(x, y - TALL, w, TALL)
       }
       ctx.globalAlpha = 1
     }
@@ -448,7 +462,7 @@ export async function play(
       ctx.globalAlpha = 1 - age
       ctx.strokeStyle = INK
       ctx.lineWidth = 2
-      ctx.strokeRect(x - grow, hitY - NOTE_HEIGHT - grow, w + grow * 2, NOTE_HEIGHT + grow * 2)
+      ctx.strokeRect(x - grow, hitY - TALL - grow, w + grow * 2, TALL + grow * 2)
       ctx.globalAlpha = 1
     }
 
@@ -473,8 +487,8 @@ export async function play(
       ctx.fillRect(starts[0], hitY - hitY * 0.32, widths[0], hitY * 0.32)
       ctx.strokeStyle = INK
       ctx.lineWidth = 2
-      ctx.strokeRect(starts[0], hitY - NOTE_HEIGHT * 2, widths[0], NOTE_HEIGHT)
-      stampMine(centre, hitY - NOTE_HEIGHT * 2, NOTE_HEIGHT * 0.55, 2, INK)
+      ctx.strokeRect(starts[0], hitY - TALL * 2, widths[0], TALL)
+      stampMine(centre, hitY - TALL * 2, TALL * 0.55, 2, INK)
       ctx.fillStyle = INK
       ctx.font = `800 ${Math.round(Math.min(72, height * 0.09))}px ${SANS}`
       ctx.fillText('0123456789', centre, height * 0.3)
@@ -485,7 +499,7 @@ export async function play(
       ctx.fillText('0123456789', centre, height * 0.3 - 60)
       ctx.globalAlpha = 1
     }
-    if (session.combo > 0) {
+    if (session.combo > 0 && !stage) {
       ctx.fillStyle = INK
       ctx.font = `800 ${Math.round(Math.min(72, height * 0.09))}px ${SANS}`
       ctx.fillText(String(session.combo), centre, height * 0.3)
@@ -494,8 +508,9 @@ export async function play(
     if (fade > 0) {
       ctx.globalAlpha = fade
       ctx.fillStyle = INK
-      ctx.font = `700 14px ${MONO}`
-      ctx.fillText(judgeText, centre, height * 0.3 + Math.min(56, height * 0.07))
+      ctx.font = stage ? `700 ${Math.round(26 * stage)}px ${MONO}` : `700 14px ${MONO}`
+      if (stage) ctx.fillText(session.combo > 0 ? `${judgeText} ${session.combo}` : judgeText, centre, stageY + 460 * stage)
+      else ctx.fillText(judgeText, centre, height * 0.3 + Math.min(56, height * 0.07))
       ctx.globalAlpha = 1
     }
 
@@ -812,7 +827,8 @@ export async function play(
       ctx.fillRect(width - 56 - scoreWidth, 20, scoreWidth + 32, 84)
       ctx.font = `12px ${MONO}`
       const linesWidth = Math.max(...lines.map((line) => ctx.measureText(line).width))
-      ctx.fillRect(16, 12, Math.max(linesWidth, GAUGE) + 32, lines.length * 20 + 36)
+      if (place.textX === place.gaugeX) ctx.fillRect(16, 12, Math.max(linesWidth, GAUGE) + 32, lines.length * 20 + 36)
+      else ctx.fillRect(place.textX - 12, place.textY - 24, linesWidth + 24, lines.length * 20 + 12)
     }
     ctx.textAlign = 'right'
     ctx.fillStyle = ink
@@ -822,14 +838,21 @@ export async function play(
     ctx.font = `12px ${MONO}`
     ctx.fillText(`${(session.accuracy * 100).toFixed(2)}%  ${session.rank}`, width - 40, 88)
     ctx.textAlign = 'left'
-    lines.forEach((line, at) => ctx.fillText(line, 32, 56 + at * 20))
+    lines.forEach((line, at) => ctx.fillText(line, place.textX, place.textY + at * 20))
 
     shownHealth += (session.health - shownHealth) * 0.2
     ctx.fillStyle = look ? '#333' : FAINT
-    ctx.fillRect(32, 24, GAUGE, 6)
+    ctx.fillRect(place.gaugeX, place.gaugeY, place.gaugeWidth, 6)
     ctx.fillStyle = ink
-    ctx.fillRect(32, 24, GAUGE * Math.min(1, Math.max(0, shownHealth)), 6)
-    if (session.border !== undefined) ctx.fillRect(32 + GAUGE * session.border, 20, 1, 14)
+    ctx.fillRect(place.gaugeX, place.gaugeY, place.gaugeWidth * Math.min(1, Math.max(0, shownHealth)), 6)
+    if (session.border !== undefined) {
+      ctx.fillRect(place.gaugeX + place.gaugeWidth * session.border, place.gaugeY - 4, 1, 14)
+      ctx.textAlign = 'right'
+      ctx.fillStyle = mute
+      ctx.fillText(`${Math.floor(session.health * 100)}%`, place.gaugeX + place.gaugeWidth, place.gaugeY - 8)
+      ctx.textAlign = 'left'
+      ctx.fillStyle = ink
+    }
 
     ctx.fillStyle = ink
     ctx.fillRect(0, 0, width * Math.min(1, Math.max(0, time / (endAt + OUTRO))), 2)
@@ -989,15 +1012,21 @@ export async function play(
       held[lane] = true
       session.advance(time)
       sound(lane)
+      if (!owner[lane] || !session.lanes[lane][soundFrom[lane]]?.holding) owner[lane] = event.code
       session.press(lane, time)
     }
 
     function up(event: KeyboardEvent) {
       const lane = laneOf(event.code)
       if (lane < 0 || auto || !pressed.delete(event.code)) return
-      if ([...pressed].some((code) => laneOf(code) === lane)) return
+      const others = [...pressed].some((code) => laneOf(code) === lane)
+      if (owner[lane] !== event.code) {
+        held[lane] = others
+        return
+      }
+      owner[lane] = undefined
       const time = eventTime(event)
-      held[lane] = false
+      held[lane] = others
       session.advance(time)
       session.release(lane, time)
     }
@@ -1097,7 +1126,7 @@ export async function play(
       session.advance(time)
       for (const judged of session.drain()) {
         if (judged.flash ?? judged.tier !== 'miss') flashAt[judged.lane] = time
-        if (judged.tier === 'pr') bga?.miss(time)
+        if (!judged.quiet && session.combo === 0) bga?.miss(time)
         if (judged.quiet) continue
         judgeText = labels.get(judged.tier) ?? judged.tier
         judgeTier = judged.tier

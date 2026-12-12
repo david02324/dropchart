@@ -82,11 +82,10 @@ function played(chart: Chart): Hit[] {
   return chart.notes.flatMap((note) => (note.sound === undefined ? [] : [{ time: note.time, sound: note.sound }]))
 }
 
-let kept: { key: string; rate: number; kit: Kit } | undefined
+let kept: { chart: Chart; rate: number; kit: Kit } | undefined
 
 export async function loadKit(audio: AudioContext, set: ChartSet, chart: Chart, progress: (done: number, all: number) => void): Promise<Kit> {
-  const key = `${set.id}/${chart.hash}`
-  if (kept && kept.key === key && kept.rate === audio.sampleRate) return kept.kit
+  if (kept && kept.chart === chart && kept.rate === audio.sampleRate) return kept.kit
   kept = undefined
   const backing = chart.bgm ?? []
   const keyed = played(chart)
@@ -106,7 +105,7 @@ export async function loadKit(audio: AudioContext, set: ChartSet, chart: Chart, 
     if (buffer) voices.set(`bms:${hit.sound}`, buffer)
   }
   const kit = { track, voices, end }
-  kept = { key, rate: audio.sampleRate, kit }
+  kept = { chart, rate: audio.sampleRate, kit }
   return kit
 }
 

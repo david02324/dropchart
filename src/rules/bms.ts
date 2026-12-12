@@ -23,9 +23,9 @@ const EMPTY_LATE = 150
 const EMPTY_EARLY = 500
 const START = 20
 const FLOOR = 2
-const BORDER: Record<number, number> = { 5: 75, 7: 80 }
-const LOSS = [0, 0, 0, -3, -6]
-const EMPTY_LOSS = -2
+const BORDER: Record<number, number> = { 5: 50, 7: 60 }
+const LOSS = [0, 0, 0, -1.5, -3]
+const EMPTY_LOSS = -0.5
 const GRADES: [number, string][] = [[8, 'AAA'], [7, 'AA'], [6, 'A'], [5, 'B'], [4, 'C'], [3, 'D'], [2, 'E'], [-Infinity, 'F']]
 
 interface Obj extends ObjectView {
@@ -68,6 +68,8 @@ function start(chart: Chart): Session {
   const down = lanes.map(() => false)
   const first = lanes.map(() => 0)
   const crossed = lanes.map(() => 0)
+  const scan = lanes.map(() => 0)
+  const reach = Math.max(...noteWindows.map((table) => table[3][0]), ...emptyLate)
   const active: (Obj | undefined)[] = lanes.map(() => undefined)
   let gauge = START
   let judged = 0
@@ -102,15 +104,6 @@ function start(chart: Chart): Session {
     events.push({ lane: obj.lane, tier: IDS[tier], offset: -early, flash: tier < 3 })
   }
 
-  function near(laneIndex: number, time: number): boolean {
-    const lane = lanes[laneIndex]
-    for (let at = first[laneIndex] - 1; at >= 0 && lane[at].start >= time - emptyLate[laneIndex]; at--) if (lane[at].kind !== 'mine') return true
-    for (let at = first[laneIndex]; at < lane.length && lane[at].start <= time + EMPTY_EARLY; at++) {
-      if (lane[at].kind !== 'mine' && lane[at].start >= time - emptyLate[laneIndex]) return true
-    }
-    return false
-  }
-
   const session: Session = {
     lanes,
     counts,
@@ -136,28 +129,27 @@ function start(chart: Chart): Session {
         return
       }
       const table = noteWindows[laneIndex]
+      const blank = (early: number) => early >= -emptyLate[laneIndex] && early <= EMPTY_EARLY
+      while (scan[laneIndex] < lane.length && lane[scan[laneIndex]].start < time - reach - 1000) scan[laneIndex]++
       let target: Obj | undefined
-      let tier = 4
-      for (let at = first[laneIndex]; at < lane.length; at++) {
+      let tier = 6
+      for (let at = scan[laneIndex]; at < lane.length; at++) {
         const obj = lane[at]
         const early = obj.start - time
-        if (early > table[3][1]) break
-        if (obj.tier >= 0 || obj.kind === 'mine' || early < -table[3][0]) continue
-        const found = grade(table, early)
-        if (!target) {
-          target = obj
-          tier = found
-          if (found < 3 || early >= 0) break
-        } else {
-          if (found < 3) {
-            target = obj
-            tier = found
-          }
-          break
+        if (early >= EMPTY_EARLY) break
+        if (early < -reach || obj.kind === 'mine') continue
+        const later = target !== undefined && obj.tier < 0 && target.start < time - table[2][0] && obj.start <= time + table[2][1]
+        if (target && target.tier < 0 && !later) continue
+        if (obj.tier >= 0) tier = blank(early) ? 5 : 6
+        else {
+          tier = grade(table, early)
+          if (tier === 4) tier = blank(early) ? 5 : 6
         }
+        if (tier === 6) target = undefined
+        else if (tier < 4 || !target || Math.abs(target.start - time) > Math.abs(early)) target = obj
       }
-      if (!target) {
-        if (!near(laneIndex, time)) return
+      if (!target) return
+      if (tier === 5) {
         counts.ms++
         if (keys === 5) session.combo = 0
         fill(EMPTY_LOSS)

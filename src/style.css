@@ -26,6 +26,13 @@ body {
   color: var(--ink);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+img,
+a {
+  -webkit-user-drag: none;
 }
 
 .tag,

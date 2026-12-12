@@ -9,6 +9,7 @@ const POOR = 500
 type Picture = ImageBitmap | HTMLCanvasElement
 
 export interface Bga extends Backdrop {
+  frame?: { x: number; y: number; w: number; h: number }
   miss(time: number): void
 }
 
@@ -63,41 +64,53 @@ export async function openBga(set: ChartSet, chart: Chart): Promise<{ backdrop?:
     return event && event.time <= time ? event : undefined
   }
 
-  function cover(ctx: CanvasRenderingContext2D, picture: Picture, width: number, height: number) {
-    const scale = Math.max(width / picture.width, height / picture.height)
-    const w = picture.width * scale
-    const h = picture.height * scale
-    ctx.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h)
-  }
-
-  return {
-    notice,
-    backdrop: {
-      draw(ctx, width, height, time, still) {
-        ctx.clearRect(0, 0, width, height)
-        const poor = time - missedAt < POOR && time >= missedAt ? current(2, time) ?? layers[2][0] : undefined
-        const poorPicture = poor && pictures.get(`2/${poor.file}`)
-        if (poorPicture) {
-          cover(ctx, poorPicture, width, height)
-          return
-        }
-        const base = current(0, time)
-        if (base && film?.file === base.file) film.backdrop.draw(ctx, width, height, time - base.time, still)
-        else {
-          const picture = base && pictures.get(`0/${base.file}`)
-          if (picture) cover(ctx, picture, width, height)
-        }
-        const over = current(1, time)
-        const picture = over && pictures.get(`1/${over.file}`)
-        if (picture) cover(ctx, picture, width, height)
-      },
-      miss(time) {
-        missedAt = time
-      },
-      close() {
-        film?.backdrop.close()
-        for (const picture of pictures.values()) if (picture instanceof ImageBitmap) picture.close()
-      },
+  const bga: Bga = {
+    draw(ctx, width, height, time, still) {
+      ctx.clearRect(0, 0, width, height)
+      const box = bga.frame ?? { x: 0, y: 0, w: width, h: height }
+      const fit = (picture: Picture) => {
+        const scale = (bga.frame ? Math.min : Math.max)(box.w / picture.width, box.h / picture.height)
+        const w = picture.width * scale
+        const h = picture.height * scale
+        ctx.drawImage(picture, box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h)
+      }
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(box.x, box.y, box.w, box.h)
+      ctx.clip()
+      if (bga.frame) {
+        ctx.fillStyle = '#000'
+        ctx.fillRect(box.x, box.y, box.w, box.h)
+      }
+      const since = time - missedAt
+      if (layers[2].length > 0 && since >= 0 && since < POOR) {
+        const poor = layers[2][Math.floor((layers[2].length * since) / POOR)]
+        const picture = pictures.get(`2/${poor.file}`)
+        if (picture) fit(picture)
+        ctx.restore()
+        return
+      }
+      const base = current(0, time)
+      if (base && film?.file === base.file) {
+        ctx.translate(box.x, box.y)
+        film.backdrop.draw(ctx, box.w, box.h, time - base.time, still, bga.frame !== undefined)
+        ctx.translate(-box.x, -box.y)
+      } else {
+        const picture = base && pictures.get(`0/${base.file}`)
+        if (picture) fit(picture)
+      }
+      const over = current(1, time)
+      const picture = over && pictures.get(`1/${over.file}`)
+      if (picture) fit(picture)
+      ctx.restore()
+    },
+    miss(time) {
+      missedAt = time
+    },
+    close() {
+      film?.backdrop.close()
+      for (const picture of pictures.values()) if (picture instanceof ImageBitmap) picture.close()
     },
   }
+  return { notice, backdrop: bga }
 }

@@ -18,7 +18,7 @@ interface Segment {
   from?: number
 }
 
-export function parseBms(text: string, fallback: string): Chart | null {
+export function parseBms(text: string, fallback: string, pick: (count: number) => number = (count) => Math.floor(Math.random() * count) + 1): Chart | null {
   const head = new Map<string, string>()
   const wavs = new Map<number, string>()
   const bmps = new Map<number, string>()
@@ -26,16 +26,27 @@ export function parseBms(text: string, fallback: string): Chart | null {
   const stops = new Map<number, number>()
   const lengths = new Map<number, number>()
   const raws: Raw[] = []
+  let random = false
   const open: boolean[] = []
+  const rolled: number[] = []
   let last = 0
 
   for (const row of text.split(/\r?\n/)) {
     const line = row.trim()
     if (!line.startsWith('#')) continue
     const upper = line.toUpperCase()
-    if (upper.startsWith('#RANDOM') || upper.startsWith('#SETRANDOM') || upper.startsWith('#ENDRANDOM')) continue
+    if (upper.startsWith('#RANDOM')) {
+      const count = Number(line.slice(7).trim())
+      if (count > 0) rolled.push(pick(count))
+      random = true
+      continue
+    }
+    if (upper.startsWith('#ENDRANDOM')) {
+      rolled.pop()
+      continue
+    }
     if (upper.startsWith('#IF')) {
-      open.push(Number(line.slice(3).trim()) === 1)
+      open.push(rolled.length > 0 && Number(line.slice(3).trim()) === rolled[rolled.length - 1])
       continue
     }
     if (upper.startsWith('#ELSEIF')) {
@@ -155,7 +166,7 @@ export function parseBms(text: string, fallback: string): Chart | null {
     if (lane < 0) continue
     if (lane > 5) wide = true
     if (kind === 'D') {
-      notes.push({ time, lane, kind: 'mine', damage: item.id >= 1295 ? 100 : item.id / 2 })
+      notes.push({ time, lane, kind: 'mine', damage: item.id })
       continue
     }
     if (kind === '5') {
@@ -229,5 +240,6 @@ export function parseBms(text: string, fallback: string): Chart | null {
     bga,
     rank: exRank > 0 ? exRank * 0.75 : (RANKS[head.has('RANK') ? Number(head.get('RANK')) : 2] ?? 75),
     total: total > 0 ? total : undefined,
+    random,
   }
 }

@@ -72,6 +72,8 @@ export interface Chart {
   bga?: { time: number; layer: number; file: string }[]
   rank?: number
   total?: number
+  random?: boolean
+  file?: string
 }
 
 export function layoutId(chart: Chart): string {
