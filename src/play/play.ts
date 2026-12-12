@@ -254,6 +254,32 @@ export async function play(
     back.height = height
   }
 
+  const mineSprites = new Map<string, HTMLCanvasElement>()
+
+  function stampMine(cx: number, cy: number, radius: number, line: number, colour: string) {
+    const ratio = window.devicePixelRatio || 1
+    const key = `${radius.toFixed(2)}/${line.toFixed(2)}/${colour}/${ratio}`
+    const half = Math.ceil(radius + line)
+    let sprite = mineSprites.get(key)
+    if (!sprite) {
+      sprite = document.createElement('canvas')
+      sprite.width = sprite.height = Math.ceil(half * 2 * ratio)
+      const pen = sprite.getContext('2d')!
+      pen.scale(ratio, ratio)
+      pen.strokeStyle = colour
+      pen.lineWidth = line
+      pen.beginPath()
+      pen.arc(half, half, radius, 0, Math.PI * 2)
+      pen.moveTo(half - radius * 0.45, half - radius * 0.45)
+      pen.lineTo(half + radius * 0.45, half + radius * 0.45)
+      pen.moveTo(half + radius * 0.45, half - radius * 0.45)
+      pen.lineTo(half - radius * 0.45, half + radius * 0.45)
+      pen.stroke()
+      mineSprites.set(key, sprite)
+    }
+    ctx.drawImage(sprite, cx - half, cy - half, half * 2, half * 2)
+  }
+
   function draw(time: number) {
     if (look) {
       drawSkinned(look, time)
@@ -324,17 +350,7 @@ export async function play(
         ctx.globalAlpha = object.missed ? 0.3 : 1
         if (object.kind === 'mine') {
           const radius = NOTE_HEIGHT * 0.55
-          const cx = x + w / 2
-          const cy = y - NOTE_HEIGHT / 2
-          ctx.strokeStyle = INK
-          ctx.lineWidth = 2
-          ctx.beginPath()
-          ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-          ctx.moveTo(cx - radius * 0.45, cy - radius * 0.45)
-          ctx.lineTo(cx + radius * 0.45, cy + radius * 0.45)
-          ctx.moveTo(cx + radius * 0.45, cy - radius * 0.45)
-          ctx.lineTo(cx - radius * 0.45, cy + radius * 0.45)
-          ctx.stroke()
+          stampMine(x + w / 2, y - NOTE_HEIGHT / 2, radius, 2, INK)
           continue
         }
         if (object.kind === 'lift') {
@@ -553,15 +569,7 @@ export async function play(
         }
         if (object.kind === 'mine') {
           const radius = Math.min(w, NOTE_HEIGHT * scale * 2) * 0.3
-          ctx.strokeStyle = '#fff'
-          ctx.lineWidth = Math.max(2, 2 * scale)
-          ctx.beginPath()
-          ctx.arc(x + w / 2, y - radius, radius, 0, Math.PI * 2)
-          ctx.moveTo(x + w / 2 - radius * 0.45, y - radius * 1.45)
-          ctx.lineTo(x + w / 2 + radius * 0.45, y - radius * 0.55)
-          ctx.moveTo(x + w / 2 + radius * 0.45, y - radius * 1.45)
-          ctx.lineTo(x + w / 2 - radius * 0.45, y - radius * 0.55)
-          ctx.stroke()
+          stampMine(x + w / 2, y - radius, radius, Math.max(2, 2 * scale), '#fff')
           continue
         }
         if (object.end === undefined) {
