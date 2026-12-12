@@ -10,6 +10,10 @@ import { settings } from './settings.ts'
 import { addSkin, applyCursor } from './skin.ts'
 import { showSkins, startSkins } from './skins.ts'
 
+import notices from '../THIRD_PARTY_NOTICES.md?raw'
+
+byId<HTMLAnchorElement>('licences').href = URL.createObjectURL(new Blob([notices], { type: 'text/plain;charset=utf-8' }))
+
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
 
