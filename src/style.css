@@ -652,6 +652,10 @@ body.library.adding .select-foot {
   gap: 6px;
 }
 
+.library:not(.settings):not(.adding) .outlink {
+  pointer-events: auto;
+}
+
 .select-foot p {
   margin: 0;
 }
