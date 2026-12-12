@@ -199,6 +199,48 @@ export async function parseSkin(name: string, data: Uint8Array, id: number): Pro
   return skin
 }
 
+const TIFF_ROWS = 8192
+
+async function tiff(bytes: Uint8Array): Promise<ImageBitmap | undefined> {
+  if (bytes.length < 16 || bytes[0] !== 0x49 || bytes[1] !== 0x49 || bytes[2] !== 42) return undefined
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  try {
+    const directory = view.getUint32(4, true)
+    const tags = new Map<number, { type: number; count: number; at: number }>()
+    for (let entry = 0; entry < view.getUint16(directory, true); entry++) {
+      const at = directory + 2 + entry * 12
+      tags.set(view.getUint16(at, true), { type: view.getUint16(at + 2, true), count: view.getUint32(at + 4, true), at: at + 8 })
+    }
+    const value = (tag: number, fallback: number) => {
+      const found = tags.get(tag)
+      if (!found) return fallback
+      const inline = found.count * (found.type === 3 ? 2 : 4) <= 4
+      const at = inline ? found.at : view.getUint32(found.at, true)
+      return found.type === 3 ? view.getUint16(at, true) : view.getUint32(at, true)
+    }
+    const width = value(256, 0)
+    const height = Math.min(value(257, 0), TIFF_ROWS)
+    const samples = value(277, 1)
+    const strips = tags.get(273)
+    if (!strips || strips.count !== 1 || value(259, 1) !== 1 || value(258, 8) !== 8 || samples < 3 || width < 1 || height < 1) return undefined
+    const start = value(273, 0)
+    if (start + width * height * samples > bytes.length) return undefined
+    const associated = value(338, 0) === 1
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    for (let at = 0, from = start; at < pixels.length; at += 4, from += samples) {
+      const alpha = samples >= 4 ? bytes[from + 3] : 255
+      const lift = associated && alpha > 0 ? 255 / alpha : 1
+      pixels[at] = bytes[from] * lift
+      pixels[at + 1] = bytes[from + 1] * lift
+      pixels[at + 2] = bytes[from + 2] * lift
+      pixels[at + 3] = alpha
+    }
+    return await createImageBitmap(new ImageData(pixels, width, height))
+  } catch {
+    return undefined
+  }
+}
+
 function bitmap(skin: Skin, path: string): Promise<{ image: ImageBitmap; scale: number } | undefined> {
   let found = skin.bitmaps.get(path)
   if (!found) {
@@ -207,12 +249,11 @@ function bitmap(skin: Skin, path: string): Promise<{ image: ImageBitmap; scale: 
         const bytes = skin.files.get(`${path}${suffix}.png`)
         if (!bytes) continue
         try {
-          const image = await createImageBitmap(new Blob([bytes as BlobPart], { type: 'image/png' }))
-          if (image.width > 1 || image.height > 1 || bytes.length > 200) return { image, scale }
+          return { image: await createImageBitmap(new Blob([bytes as BlobPart])), scale }
         } catch {
-          continue
+          const image = await tiff(bytes)
+          if (image) return { image, scale }
         }
-        return undefined
       }
       return undefined
     })()

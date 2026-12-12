@@ -18,6 +18,9 @@ const COLUMN = 60
 const JUDGE_FADE = 500
 const FLASH = 240
 const INK = '#111'
+const STAGE = '#000'
+const STAGE_INK = '#f5f5f5'
+const STAGE_MUTE = '#9a9a9a'
 const PAPER = '#f5f5f5'
 const MUTE = '#6b6b6b'
 const FAINT = '#dcdcdc'
@@ -208,6 +211,7 @@ export async function play(
     canvas.width = Math.round(width * ratio)
     canvas.height = Math.round(height * ratio)
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.imageSmoothingQuality = 'high'
     back.width = width
     back.height = height
   }
@@ -359,6 +363,8 @@ export async function play(
 
     backdrop?.draw(backCtx, width, height, time - (chart.videoOffset ?? 0))
     ctx.clearRect(0, 0, width, height)
+    ctx.fillStyle = backdrop ? 'rgba(0, 0, 0, 0.7)' : STAGE
+    ctx.fillRect(0, 0, width, height)
 
     for (const [side, frames] of [[-1, look.left], [1, look.right]] as const) {
       if (!frames) continue
@@ -369,7 +375,9 @@ export async function play(
     for (let lane = 0; lane < chart.keys; lane++) {
       const column = look.columns[lane]
       ctx.fillStyle = column.background
-      ctx.fillRect(starts[lane] - (column.gap * scale) / 2, 0, widths[lane] + (column.gap * scale) / 2 + ((look.columns[lane + 1]?.gap ?? 0) * scale) / 2, height)
+      const from = Math.round(starts[lane] - (column.gap * scale) / 2)
+      const to = Math.round(starts[lane] + widths[lane] + ((look.columns[lane + 1]?.gap ?? 0) * scale) / 2)
+      ctx.fillRect(from, 0, to - from, height)
     }
     ctx.fillStyle = look.lineColour
     for (let lane = 0; lane < chart.keys; lane++) {
@@ -465,8 +473,8 @@ export async function play(
         const end = Math.min(yOf(object.end), y)
         const headHeight = column.head ? noteHeight(column.head.images[0]) : NOTE_HEIGHT * scale
         const tailHeight = column.tail ? noteHeight(column.tail.images[0]) : NOTE_HEIGHT * scale
-        const top = Math.max(-reach, end - tailHeight / 2)
-        const bottom = Math.min(height + reach, y - headHeight / 2)
+        const top = end - tailHeight / 2
+        const bottom = y - headHeight / 2
         if (bottom > top) {
           if (!column.body) {
             ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
@@ -474,14 +482,15 @@ export async function play(
           } else {
             const image = active ? pick(column.body, time, 30, true) : column.body.images[0]
             const tile = image.height * (w / image.width)
+            const from = Math.max(top, 0)
+            const to = Math.min(bottom, height)
             if (look.stretchBody || tile < 8) ctx.drawImage(image, x, top, w, bottom - top)
             else {
-              ctx.save()
-              ctx.beginPath()
-              ctx.rect(x, top, w, bottom - top)
-              ctx.clip()
-              for (let row = bottom - tile; row > top - tile; row -= tile) ctx.drawImage(image, x, row, w, tile + 0.5)
-              ctx.restore()
+              for (let row = top + Math.floor((from - top) / tile) * tile; row < to; row += tile) {
+                const a = Math.max(row, from)
+                const b = Math.min(row + tile, to)
+                if (b > a) ctx.drawImage(image, 0, ((a - row) / tile) * image.height, image.width, ((b - a) / tile) * image.height, x, a, w, b - a)
+              }
             }
           }
         }
@@ -590,8 +599,11 @@ export async function play(
     const lines = [`${chart.title} / ${chart.version}`.toUpperCase(), auto ? 'AUTOPLAY  ESC QUIT' : 'ESC QUIT']
     if (notice) lines.push(notice)
     ctx.textBaseline = 'alphabetic'
+    const ink = look ? STAGE_INK : INK
+    const paper = look ? STAGE : PAPER
+    const mute = look ? STAGE_MUTE : MUTE
     if (backdrop) {
-      ctx.fillStyle = PAPER
+      ctx.fillStyle = paper
       ctx.font = `800 36px ${SANS}`
       const scoreWidth = ctx.measureText(score).width
       ctx.fillRect(width - 56 - scoreWidth, 20, scoreWidth + 32, 84)
@@ -600,16 +612,16 @@ export async function play(
       ctx.fillRect(16, 16, linesWidth + 32, lines.length * 20 + 16)
     }
     ctx.textAlign = 'right'
-    ctx.fillStyle = INK
+    ctx.fillStyle = ink
     ctx.font = `800 36px ${SANS}`
     ctx.fillText(score, width - 40, 64)
-    ctx.fillStyle = MUTE
+    ctx.fillStyle = mute
     ctx.font = `12px ${MONO}`
     ctx.fillText(`${(session.accuracy * 100).toFixed(2)}%  ${session.rank}`, width - 40, 88)
     ctx.textAlign = 'left'
     lines.forEach((line, at) => ctx.fillText(line, 32, 40 + at * 20))
 
-    ctx.fillStyle = INK
+    ctx.fillStyle = ink
     ctx.fillRect(0, 0, width * Math.min(1, Math.max(0, time / (chart.duration + OUTRO))), 2)
   }
 
