@@ -322,11 +322,19 @@ async function restore(id: number) {
   }
 }
 
+const CALM = 900
+let calmAt = 0
+
+new MutationObserver(() => {
+  calmAt = performance.now() + CALM
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] })
+
 function idle(): Promise<void> {
   const play = byId('play')
   return new Promise((resolve) => {
     const check = () => {
-      if (play.classList.contains('on')) window.setTimeout(check, 500)
+      const wait = play.classList.contains('on') ? 500 : calmAt - performance.now()
+      if (wait > 0) window.setTimeout(check, wait)
       else resolve()
     }
     check()
