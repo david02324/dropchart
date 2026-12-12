@@ -13,11 +13,12 @@ let opening: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, 2)
+    const request = indexedDB.open(NAME, 3)
     request.onupgradeneeded = () => {
       const db = request.result
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true })
       if (!db.objectStoreNames.contains('scores')) db.createObjectStore('scores', { autoIncrement: true })
+      if (!db.objectStoreNames.contains('skins')) db.createObjectStore('skins', { autoIncrement: true })
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)

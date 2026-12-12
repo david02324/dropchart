@@ -7,6 +7,8 @@ import { definePanel, openPanel, showPanel } from './panel.ts'
 import { addSet, enter, go, hush, resume } from './select.ts'
 import { loadScores } from './scores.ts'
 import { settings } from './settings.ts'
+import { addSkin } from './skin.ts'
+import { showSkins } from './options.ts'
 
 const overlay = byId('overlay')
 const input = byId<HTMLInputElement>('file')
@@ -16,6 +18,12 @@ async function take(files: Iterable<File>) {
     say(`Reading ${file.name}`)
     try {
       const data = new Uint8Array(await file.arrayBuffer())
+      if (/\.osk$/i.test(file.name)) {
+        const skin = await addSkin(file.name, data)
+        showSkins()
+        say(skin.id < 0 ? `Skin ${skin.name} is on for this session only.` : `Skin ${skin.name} is on. Change it in Settings.`)
+        continue
+      }
       const mark = `${file.name}/${data.length}`
       if (known.has(mark)) {
         say(`${file.name} is already in the library`)

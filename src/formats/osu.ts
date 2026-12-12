@@ -1,4 +1,4 @@
-import type { Chart, Note, ScrollPoint } from '../chart.ts'
+import type { Chart, Note, SamplePoint, ScrollPoint } from '../chart.ts'
 
 const MANIA = 3
 const HOLD = 128
@@ -74,6 +74,17 @@ function readScroll(lines: string[] | undefined, offset: number): ScrollPoint[] 
   return points
 }
 
+function readSamples(lines: string[] | undefined, offset: number): SamplePoint[] {
+  const points: SamplePoint[] = []
+  for (const line of lines ?? []) {
+    const parts = line.split(',')
+    const time = Number(parts[0]) + offset
+    if (!Number.isFinite(time)) continue
+    points.push({ time, set: Number(parts[3]) || 0, index: Number(parts[4]) || 0, volume: Number.isFinite(Number(parts[5])) ? Number(parts[5]) : 100 })
+  }
+  return points.sort((a, b) => a.time - b.time)
+}
+
 function readNumber(pairs: Map<string, string>, key: string, fallback: number): number {
   const value = Number(pairs.get(key))
   return Number.isFinite(value) ? value : fallback
@@ -108,10 +119,17 @@ export function parseOsu(text: string): Chart | null {
     if (!Number.isFinite(x) || !Number.isFinite(time)) continue
     const lane = Math.min(keys - 1, Math.max(0, Math.floor((x * keys) / 512)))
     const note: Note = { time, lane }
+    const extras = (parts[5] ?? '').split(':')
     if (type & HOLD) {
-      const end = Number((parts[5] ?? '').split(':')[0]) + offset
+      const end = Number(extras.shift()) + offset
       if (Number.isFinite(end) && end > time) note.end = end
     }
+    const sounds = Number(parts[4])
+    if (sounds > 0) note.sounds = sounds
+    if (Number(extras[0]) > 0) note.sampleSet = Number(extras[0])
+    if (Number(extras[1]) > 0) note.additionSet = Number(extras[1])
+    if (Number(extras[3]) > 0) note.volume = Number(extras[3])
+    if (extras[4]) note.sampleFile = extras[4]
     notes.push(note)
   }
   if (notes.length === 0) return null
@@ -134,6 +152,8 @@ export function parseOsu(text: string): Chart | null {
     od: clamp(readNumber(difficulty, 'OverallDifficulty', 5), 0, 10),
     hp: clamp(readNumber(difficulty, 'HPDrainRate', 5), 0, 10),
     scroll: readScroll(sections.get('TimingPoints'), offset),
+    samples: readSamples(sections.get('TimingPoints'), offset),
+    sampleSet: ['normal', 'soft', 'drum'].indexOf((general.get('SampleSet') ?? '').toLowerCase()) + 1 || 1,
     notes,
     duration: notes.reduce((max, n) => Math.max(max, n.end ?? n.time), 0),
   }

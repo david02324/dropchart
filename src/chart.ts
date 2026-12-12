@@ -2,6 +2,18 @@ export interface Note {
   time: number
   lane: number
   end?: number
+  sounds?: number
+  sampleSet?: number
+  additionSet?: number
+  volume?: number
+  sampleFile?: string
+}
+
+export interface SamplePoint {
+  time: number
+  set: number
+  index: number
+  volume: number
 }
 
 export interface ScrollPoint {
@@ -30,6 +42,8 @@ export interface Chart {
   notes: Note[]
   duration: number
   stars?: number
+  samples?: SamplePoint[]
+  sampleSet?: number
   hash?: string
 }
 

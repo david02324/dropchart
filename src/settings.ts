@@ -10,9 +10,12 @@ export interface Settings {
   line: number
   keys: Record<string, string[]>
   last?: { mark: string; version: string; stored?: number }
+  skin?: number
+  skins: { id: number; name: string }[]
+  hitsounds: boolean
 }
 
-const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, line: 29, keys: {} }
+const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, line: 29, keys: {}, skins: [], hitsounds: true }
 
 function load(): Settings {
   try {

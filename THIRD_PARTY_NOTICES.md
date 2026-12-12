@@ -4,6 +4,8 @@
 
 The osu!mania judgement, scoring, scroll and star rating rules in `src/rules/osu.ts`, `src/rules/osu-stars.ts` and `src/play/scroll.ts` are reimplemented from the osu! source code, which is released under the MIT Licence.
 
+The handling of legacy osu!mania skins (`skin.ini` defaults and lookups, element placement and animation timing) in `src/skin.ts` and `src/play/play.ts` is reimplemented from the same source. No skin images or sounds from osu! are included.
+
 ```
 Copyright (c) 2025 ppy Pty Ltd <contact@ppy.sh>.
 

@@ -283,7 +283,7 @@ body.library.adding .select-foot {
   width: calc(54 * var(--u));
   display: flex;
   flex-direction: column;
-  gap: calc(2.2 * var(--u));
+  gap: calc(1.9 * var(--u));
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, -50%);
@@ -541,7 +541,8 @@ body.library.adding .select-foot {
   display: none;
 }
 
-.remove.gone {
+.remove.gone,
+.option-keys .gone {
   opacity: 0;
   pointer-events: none;
 }

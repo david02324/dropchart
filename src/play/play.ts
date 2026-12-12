@@ -5,6 +5,7 @@ import { keyLabel } from './keys.ts'
 import { bindingFor, settings } from '../settings.ts'
 import { scroller } from './scroll.ts'
 import { openVideo, type Backdrop } from './video.ts'
+import { activeSkin, prepare, type Frames, type StageLook } from '../skin.ts'
 
 const LEAD = 1500
 const OUTRO = 1500
@@ -61,6 +62,8 @@ export async function play(
     throw new Error(`Could not decode ${chart.audioFile}`)
   }
   await audio.resume()
+  const skin = await activeSkin()
+  const look = skin ? await prepare(skin, chart.keys).catch(() => undefined) : undefined
 
   let backdrop: Backdrop | undefined
   let notice = ''
@@ -86,6 +89,13 @@ export async function play(
   let scriptAt = 0
   const flashAt = layout.map(() => -Infinity)
   const gripped = layout.map(() => false)
+  const wasHeld = layout.map(() => false)
+  const releasedAt = layout.map(() => -Infinity)
+  const grippedAt = layout.map(() => -Infinity)
+  const ungrippedAt = layout.map(() => -Infinity)
+  let comboAt = -Infinity
+  let comboWas = 0
+  let judgeTier = ''
   let judgeText = ''
   let judgeAt = -Infinity
   let width = 0
@@ -97,6 +107,86 @@ export async function play(
   const source = audio.createBufferSource()
   source.buffer = buffer
   source.connect(gain)
+
+  const voices = new Map<string, AudioBuffer>()
+  const noteSounds: string[][][] = layout.map(() => [])
+  const noteVolumes: number[][] = layout.map(() => [])
+  if (settings.hitsounds) {
+    const SETS = ['normal', 'normal', 'soft', 'drum']
+    const ADDITIONS: [number, string][] = [[2, 'whistle'], [4, 'finish'], [8, 'clap']]
+    const sources = new Map<string, Uint8Array>()
+    const find = (name: string, own: boolean): string | undefined => {
+      const key = `${own ? 'map' : 'skin'}:${name}`
+      if (sources.has(key)) return key
+      const files = own ? set.files : skin?.files
+      for (const extension of ['wav', 'ogg', 'mp3']) {
+        const bytes = files?.get(`${name}.${extension}`)
+        if (bytes && bytes.length > 0) {
+          sources.set(key, bytes)
+          return key
+        }
+      }
+      return undefined
+    }
+    const points = chart.samples ?? []
+    let at = 0
+    for (const note of chart.notes) {
+      while (at + 1 < points.length && points[at + 1].time <= note.time) at++
+      const point = points.length > 0 && points[at].time <= note.time ? points[at] : points[0]
+      const names: string[] = []
+      if (note.sampleFile) {
+        const file = note.sampleFile.replace(/\\/g, '/').toLowerCase()
+        const bytes = set.files.get(file)
+        if (bytes) {
+          sources.set(`map:${file}`, bytes)
+          names.push(`map:${file}`)
+        }
+      }
+      if (names.length === 0) {
+        const base = SETS[note.sampleSet || point?.set || chart.sampleSet || 1] ?? 'normal'
+        const extra = note.additionSet ? (SETS[note.additionSet] ?? base) : base
+        const index = point?.index ?? 0
+        const wanted = [`${base}-hitnormal`]
+        for (const [bit, name] of ADDITIONS) if ((note.sounds ?? 0) & bit) wanted.push(`${extra}-hit${name}`)
+        for (const name of wanted) {
+          const found = (index >= 1 ? find(`${name}${index > 1 ? index : ''}`, true) : undefined) ?? find(name, false)
+          if (found) names.push(found)
+        }
+      }
+      noteSounds[note.lane]?.push(names)
+      noteVolumes[note.lane]?.push((note.volume || point?.volume || 100) / 100)
+    }
+    const used = new Set(noteSounds.flat(2))
+    await Promise.all(
+      [...used].map(async (key) => {
+        try {
+          voices.set(key, await audio.decodeAudioData(sources.get(key)!.slice().buffer as ArrayBuffer))
+        } catch {
+          return
+        }
+      }),
+    )
+  }
+  const soundFrom = layout.map(() => 0)
+
+  function sound(lane: number) {
+    if (voices.size === 0) return
+    const objects = session.lanes[lane]
+    while (soundFrom[lane] < objects.length - 1 && objects[soundFrom[lane]].done) soundFrom[lane]++
+    const names = noteSounds[lane][soundFrom[lane]]
+    if (!names) return
+    for (const name of names) {
+      const voice = voices.get(name)
+      if (!voice) continue
+      const level = audio.createGain()
+      level.gain.value = noteVolumes[lane][soundFrom[lane]]
+      level.connect(gain)
+      const node = audio.createBufferSource()
+      node.buffer = voice
+      node.connect(level)
+      node.start()
+    }
+  }
   const startAt = audio.currentTime + LEAD / 1000
   source.start(startAt)
   const latency = (audio.outputLatency || audio.baseLatency || 0) * 1000
@@ -123,6 +213,10 @@ export async function play(
   }
 
   function draw(time: number) {
+    if (look) {
+      drawSkinned(look, time)
+      return
+    }
     const special = chart.keys % 2 === 1 ? chart.keys >> 1 : -1
     const units = COLUMN * (chart.keys + (special < 0 ? 0 : 1))
     const scale = Math.min(width / STAGE_WIDTH, height / STAGE_HEIGHT, (width * 0.9) / units)
@@ -237,6 +331,261 @@ export async function play(
       ctx.globalAlpha = 1
     }
 
+    hud(time)
+  }
+
+  function pick(frames: Frames, age: number, length: number, loop: boolean): ImageBitmap {
+    const at = Math.max(0, Math.floor(age / length))
+    return frames.images[loop ? at % frames.images.length : Math.min(at, frames.images.length - 1)]
+  }
+
+  function drawSkinned(look: StageLook, time: number) {
+    const units = look.columns.reduce((sum, column) => sum + column.width + column.gap, 0)
+    const scale = Math.min(height / STAGE_HEIGHT, (width * 0.9) / units)
+    const fieldWidth = units * scale
+    const left = Math.round((width - fieldWidth) / 2)
+    const widths = look.columns.map((column) => column.width * scale)
+    const starts: number[] = []
+    look.columns.reduce((x, column, lane) => {
+      starts[lane] = x + column.gap * scale
+      return starts[lane] + widths[lane]
+    }, left)
+    const hitY = Math.round(height - look.hitPosition * scale)
+    const centre = left + fieldWidth / 2
+    const here = position(time)
+    const yOf = (at: number) => hitY - ((position(at) - here) / TIME_RANGE) * hitY
+    const noteHeight = (image: ImageBitmap) => (image.height / image.width) * look.noteHeightWidth * scale
+    const natural = (frames: Frames, image: ImageBitmap) => image.height * frames.scale * scale
+
+    backdrop?.draw(backCtx, width, height, time - (chart.videoOffset ?? 0))
+    ctx.clearRect(0, 0, width, height)
+
+    for (const [side, frames] of [[-1, look.left], [1, look.right]] as const) {
+      if (!frames) continue
+      const image = frames.images[0]
+      const w = image.width * frames.scale * scale
+      ctx.drawImage(image, side < 0 ? left - w : left + fieldWidth, 0, w, height)
+    }
+    for (let lane = 0; lane < chart.keys; lane++) {
+      const column = look.columns[lane]
+      ctx.fillStyle = column.background
+      ctx.fillRect(starts[lane] - (column.gap * scale) / 2, 0, widths[lane] + (column.gap * scale) / 2 + ((look.columns[lane + 1]?.gap ?? 0) * scale) / 2, height)
+    }
+    ctx.fillStyle = look.lineColour
+    for (let lane = 0; lane < chart.keys; lane++) {
+      const column = look.columns[lane]
+      if (column.lineLeft > 0) ctx.fillRect(starts[lane], 0, column.lineLeft * scale, hitY)
+      if (column.lineRight > 0) ctx.fillRect(starts[lane] + widths[lane] - column.lineRight * scale, 0, column.lineRight * scale, hitY)
+    }
+    if (look.hint) {
+      const image = look.hint.images[0]
+      const h = natural(look.hint, image) * 0.9 * 1.6025
+      ctx.drawImage(image, left, hitY - h / 2, fieldWidth, h)
+    }
+    if (look.judgementLine) {
+      ctx.globalAlpha = 0.9
+      ctx.fillStyle = look.judgementColour
+      ctx.fillRect(left, hitY - scale / 2, fieldWidth, Math.max(1, scale))
+      ctx.globalAlpha = 1
+    }
+
+    for (let lane = 0; lane < chart.keys; lane++) {
+      if (held[lane] !== wasHeld[lane]) {
+        wasHeld[lane] = held[lane]
+        if (!held[lane]) releasedAt[lane] = time
+      }
+      const light = look.columns[lane].light
+      if (!light) continue
+      const fall = held[lane] ? 0 : (time - releasedAt[lane]) / 250
+      if (fall >= 1 || fall < 0) continue
+      const image = pick(light, time, look.lightFrame, true)
+      const h = natural(light, image) * (1 - fall)
+      ctx.globalAlpha = 1 - fall
+      ctx.drawImage(image, starts[lane], height - look.lightPosition * scale - h, widths[lane], h)
+      ctx.globalAlpha = 1
+    }
+
+    const keys = () => {
+      for (let lane = 0; lane < chart.keys; lane++) {
+        const column = look.columns[lane]
+        const frames = held[lane] ? (column.keyDown ?? column.key) : column.key
+        if (!frames) continue
+        const image = frames.images[0]
+        const h = natural(frames, image)
+        ctx.drawImage(image, starts[lane], height - h, widths[lane], h)
+      }
+    }
+    if (look.keysUnderNotes) keys()
+
+    for (let lane = 0; lane < chart.keys; lane++) {
+      const objects = session.lanes[lane]
+      const column = look.columns[lane]
+      const x = starts[lane]
+      const w = widths[lane]
+      const reach = w * 4
+      const wasGripped = gripped[lane]
+      gripped[lane] = false
+      while (drawFrom[lane] < objects.length) {
+        const object = objects[drawFrom[lane]]
+        if (yOf(object.end ?? object.start) - reach <= height && !(object.done && object.hit)) break
+        drawFrom[lane]++
+      }
+      for (let at = drawFrom[lane]; at < objects.length; at++) {
+        const object = objects[at]
+        let y = yOf(object.start)
+        if (y < -reach) break
+        if (object.done && object.hit) continue
+        ctx.globalAlpha = object.missed ? 0.4 : 1
+        const stamp = (frames: Frames | undefined, bottom: number, flipped: boolean) => {
+          if (!frames) {
+            ctx.fillStyle = '#fff'
+            ctx.fillRect(x, bottom - NOTE_HEIGHT * scale, w, NOTE_HEIGHT * scale)
+            return NOTE_HEIGHT * scale
+          }
+          const image = pick(frames, time, look.noteFrame, true)
+          const h = noteHeight(image)
+          if (flipped) {
+            ctx.save()
+            ctx.translate(0, bottom - h / 2)
+            ctx.scale(1, -1)
+            ctx.drawImage(image, x, -h / 2, w, h)
+            ctx.restore()
+          } else ctx.drawImage(image, x, bottom - h, w, h)
+          return h
+        }
+        if (object.end === undefined) {
+          stamp(column.note, y, false)
+          continue
+        }
+        const active = object.holding && !object.missed
+        if (active) {
+          y = Math.min(y, hitY)
+          gripped[lane] = true
+        }
+        const end = Math.min(yOf(object.end), y)
+        const headHeight = column.head ? noteHeight(column.head.images[0]) : NOTE_HEIGHT * scale
+        const tailHeight = column.tail ? noteHeight(column.tail.images[0]) : NOTE_HEIGHT * scale
+        const top = Math.max(-reach, end - tailHeight / 2)
+        const bottom = Math.min(height + reach, y - headHeight / 2)
+        if (bottom > top) {
+          if (!column.body) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)'
+            ctx.fillRect(x + w * 0.1, top, w * 0.8, bottom - top)
+          } else {
+            const image = active ? pick(column.body, time, 30, true) : column.body.images[0]
+            const tile = image.height * (w / image.width)
+            if (look.stretchBody || tile < 8) ctx.drawImage(image, x, top, w, bottom - top)
+            else {
+              ctx.save()
+              ctx.beginPath()
+              ctx.rect(x, top, w, bottom - top)
+              ctx.clip()
+              for (let row = bottom - tile; row > top - tile; row -= tile) ctx.drawImage(image, x, row, w, tile + 0.5)
+              ctx.restore()
+            }
+          }
+        }
+        stamp(column.tail, end, true)
+        stamp(column.head, y, false)
+      }
+      ctx.globalAlpha = 1
+      if (gripped[lane] && !wasGripped) grippedAt[lane] = time
+      if (!gripped[lane] && wasGripped) ungrippedAt[lane] = time
+    }
+
+    if (!look.keysUnderNotes) keys()
+
+    ctx.globalCompositeOperation = 'lighter'
+    for (let lane = 0; lane < chart.keys; lane++) {
+      const column = look.columns[lane]
+      const x = starts[lane] + widths[lane] / 2
+      const burst = (frames: Frames, image: ImageBitmap, size: number, alpha: number) => {
+        const w = image.width * frames.scale * scale * size
+        const h = image.height * frames.scale * scale * size
+        ctx.globalAlpha = Math.min(1, Math.max(0, alpha))
+        ctx.drawImage(image, x - w / 2, hitY - h / 2, w, h)
+      }
+      if (look.holdLight) {
+        const length = Math.max(1000 / 60, 170 / look.holdLight.images.length)
+        if (gripped[lane]) {
+          const age = time - grippedAt[lane]
+          burst(look.holdLight, pick(look.holdLight, age, length, true), column.holdLightScale, age / 80)
+        } else {
+          const gone = time - ungrippedAt[lane]
+          if (gone >= 0 && gone < 120) burst(look.holdLight, pick(look.holdLight, time - grippedAt[lane], length, true), column.holdLightScale, 1 - gone / 120)
+        }
+      }
+      const age = time - flashAt[lane]
+      if (look.explosion && age >= 0 && age < 200) {
+        const length = Math.max(1000 / 60, 170 / look.explosion.images.length)
+        burst(look.explosion, pick(look.explosion, age, length, false), column.explosionScale, age < 80 ? age / 80 : 1 - (age - 80) / 120)
+      }
+    }
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'source-over'
+
+    if (look.bottom) {
+      const image = pick(look.bottom, time, look.noteFrame, true)
+      const w = image.width * look.bottom.scale * scale * 1.6
+      const h = natural(look.bottom, image) * 1.6
+      ctx.drawImage(image, centre - w / 2, height - h, w, h)
+    }
+
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const comboY = look.comboPosition * scale
+    if (session.combo > 0) {
+      const pop = 1 + 0.4 * Math.pow(1 - Math.min(1, Math.max(0, (time - comboAt) / 300)), 3)
+      const text = String(session.combo)
+      if (look.digits) {
+        const digits = [...text].map((digit) => look.digits![Number(digit)])
+        const sizes = digits.map((frames) => frames.images[0].width * frames.scale * scale)
+        const overlap = look.comboOverlap * scale
+        let x = centre - (sizes.reduce((sum, size) => sum + size, 0) - overlap * (digits.length - 1)) / 2
+        digits.forEach((frames, at) => {
+          const h = natural(frames, frames.images[0]) * pop
+          ctx.drawImage(frames.images[0], x, comboY - h / 2, sizes[at], h)
+          x += sizes[at] - overlap
+        })
+      } else {
+        ctx.fillStyle = '#fff'
+        ctx.font = `800 ${Math.round(48 * scale * pop)}px ${SANS}`
+        ctx.fillText(text, centre, comboY)
+      }
+    }
+
+    const age = time - judgeAt
+    if (age >= 0 && age < 220) {
+      const frames = look.hits[judgeTier]
+      const miss = judgeTier === 'miss'
+      const grow = miss
+        ? 1 + 0.2 * Math.pow(1 - Math.min(1, age / 100), 2)
+        : age < 40
+          ? 0.8 + (0.2 * age) / 40
+          : age < 80
+            ? 0.85 - (0.15 * (age - 40)) / 40
+            : age < 180
+              ? 0.7
+              : 0.7 - (0.3 * Math.pow((age - 180) / 40, 2))
+      ctx.globalAlpha = age < 20 ? age / 20 : age < 180 ? 1 : 1 - (age - 180) / 40
+      const y = look.scorePosition * scale
+      if (frames) {
+        const image = pick(frames, age, 50, true)
+        const w = image.width * frames.scale * scale * grow
+        const h = natural(frames, image) * grow
+        ctx.drawImage(image, centre - w / 2, y - h / 2, w, h)
+      } else {
+        ctx.fillStyle = '#fff'
+        ctx.font = `700 ${Math.round(22 * scale * grow)}px ${MONO}`
+        ctx.fillText(judgeText, centre, y)
+      }
+      ctx.globalAlpha = 1
+    }
+
+    hud(time)
+  }
+
+  function hud(time: number) {
     const score = String(session.score).padStart(7, '0')
     const lines = [`${chart.title} / ${chart.version}`.toUpperCase(), auto ? 'AUTOPLAY  ESC QUIT' : 'ESC QUIT']
     if (notice) lines.push(notice)
@@ -286,6 +635,7 @@ export async function play(
       const time = eventTime(event)
       held[lane] = true
       session.advance(time)
+      sound(lane)
       session.press(lane, time)
     }
 
@@ -331,14 +681,20 @@ export async function play(
         const event = script[scriptAt++]
         held[event.lane] = event.down
         session.advance(event.time)
+        if (event.down) sound(event.lane)
         if (event.down) session.press(event.lane, event.time)
         else session.release(event.lane, event.time)
       }
       session.advance(time)
       for (const judged of session.drain()) {
         judgeText = labels.get(judged.tier) ?? judged.tier
+        judgeTier = judged.tier
         if (judged.tier !== 'miss') flashAt[judged.lane] = time
         judgeAt = time
+      }
+      if (session.combo !== comboWas) {
+        if (session.combo > comboWas) comboAt = time
+        comboWas = session.combo
       }
       draw(time)
       if (time > chart.duration + OUTRO) finish(session)

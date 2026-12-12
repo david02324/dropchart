@@ -4,6 +4,13 @@ import { applyVolume } from './preview.ts'
 import { usage } from './library.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { bindingFor, save, settings } from './settings.ts'
+import { removeSkin, selectSkin } from './skin.ts'
+
+let paintSkins = () => {}
+
+export function showSkins() {
+  paintSkins()
+}
 
 const COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
@@ -61,6 +68,40 @@ export function startOptions() {
     showVideo()
   })
   showVideo()
+
+  const skinName = el('button', 'add meta', '')
+  const skinRemove = el('button', 'add meta', 'Remove')
+  const skinNote = el('p', 'meta option-note', '')
+  const skinRow = el('div', 'option-keys')
+  skinRow.append(skinName, skinRemove)
+  const sounds = el('button', 'add meta', '')
+  sounds.setAttribute('type', 'button')
+  paintSkins = () => {
+    const active = settings.skins.find((skin) => skin.id === settings.skin)
+    skinName.textContent = active ? active.name : 'Default'
+    skinRemove.classList.toggle('gone', !active)
+    sounds.textContent = settings.hitsounds ? 'On' : 'Off'
+    skinNote.textContent = active
+      ? 'The skin sets lane width and line height.'
+      : settings.skins.length > 0
+        ? 'Click the name to switch skins.'
+        : 'Add an .osk file to use an osu!mania skin.'
+  }
+  skinName.addEventListener('click', () => {
+    const order: (number | undefined)[] = [undefined, ...settings.skins.map((skin) => skin.id)]
+    selectSkin(order[(order.indexOf(settings.skin) + 1) % order.length])
+    paintSkins()
+  })
+  skinRemove.addEventListener('click', () => {
+    if (settings.skin !== undefined) removeSkin(settings.skin)
+    paintSkins()
+  })
+  sounds.addEventListener('click', () => {
+    settings.hitsounds = !settings.hitsounds
+    save()
+    paintSkins()
+  })
+  paintSkins()
 
   const fewer = el('button', 'add meta', 'Fewer')
   const more = el('button', 'add meta', 'More')
@@ -121,10 +162,12 @@ export function startOptions() {
     row('Volume', volume.input, volume.value),
     row('Scroll speed', speed.input, speed.value),
     row('Judgement line', line.input, line.value),
-    el('p', 'meta option-note', 'Height of the judgement line from the bottom of the screen.'),
     row('Audio offset', offset.input, offset.value),
     el('p', 'meta option-note', 'Hitting late? Raise the offset. Hitting early? Lower it.'),
     row('Background video', video),
+    row('Skin', skinRow),
+    skinNote,
+    row('Hit sounds', sounds),
     row('Keys', picker),
     slots,
     el('p', 'meta option-note', 'Click a key, then press the new one. Esc back'),
@@ -139,6 +182,7 @@ export function startOptions() {
     waiting = -1
     paintKeys()
     if (on) void showLibrary()
+    paintSkins()
     toggle.blur()
   })
   toggle.addEventListener('click', () => showPanel(openPanel() === 'settings' ? '' : 'settings'))
