@@ -11,8 +11,14 @@ const TYPES: Record<string, string> = {
   flac: 'audio/flac',
 }
 
+let away = false
+
+export function previewSilent(): boolean {
+  return settings.muted || away
+}
+
 function level(): number {
-  return settings.muted ? 0 : settings.volume
+  return previewSilent() ? 0 : settings.volume
 }
 
 let player: HTMLAudioElement | undefined
@@ -69,10 +75,15 @@ export function previewEnergy(): { loud: number; bass: number } | undefined {
   return { loud: Math.sqrt(sum / wave.length) / player.volume, bass: low / player.volume }
 }
 
+const fades = new WeakMap<HTMLAudioElement, number>()
+
 function fade(element: HTMLAudioElement, to: number, done?: () => void) {
   const from = element.volume
   const started = performance.now()
+  const turn = (fades.get(element) ?? 0) + 1
+  fades.set(element, turn)
   function step(now: number) {
+    if (fades.get(element) !== turn) return
     const progress = Math.min(1, Math.max(0, (now - started) / FADE))
     element.volume = Math.min(1, Math.max(0, from + (to - from) * progress))
     if (progress < 1) requestAnimationFrame(step)
@@ -103,6 +114,15 @@ export function applyVolume() {
 export function applyMute() {
   if (player && !player.paused) fade(player, level())
 }
+
+window.addEventListener('blur', () => {
+  away = true
+  applyMute()
+})
+window.addEventListener('focus', () => {
+  away = false
+  applyMute()
+})
 
 export function stopPreview() {
   window.clearTimeout(timer)

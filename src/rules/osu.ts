@@ -50,18 +50,18 @@ function comboFactor(combo: number): number {
 }
 
 function healthMultiplier(chart: Chart): number {
-  const hp = chart.hp
+  const hp = Math.fround(chart.hp)
   const range = (min: number, mid: number, max: number) =>
     hp > 5 ? mid + ((max - mid) * (hp - 5)) / 5 : hp < 5 ? mid + ((mid - min) * (hp - 5)) / 5 : mid
   const lowestEver = range(0.975, 0.8, 0.3)
   const lowestEnd = range(0.99, 0.9, 0.4)
   const recoveryWanted = range(0.04, 0.02, 0)
   const breaks = chart.breaks ?? []
-  const notes = chart.notes
+  const notes = [...chart.notes].sort((a, b) => a.time - b.time || (a.index ?? 0) - (b.index ?? 0))
   if (notes.length === 0) return 1
   let multiplier = 1
   let drop = 0.00025
-  for (let round = 0; round < 5000; round++) {
+  for (let round = 0; round < 200000; round++) {
     const gain = multiplier * (0.0055 - hp * 0.0005)
     let health = 1
     let uncapped = 1
@@ -113,10 +113,9 @@ function healthMultiplier(chart: Chart): number {
       drop *= 0.96
       multiplier *= 1.01
     }
-    if (!Number.isFinite(multiplier)) return 1
-    if (!fail) return multiplier
+    if (!fail) return Number.isFinite(multiplier) ? multiplier : 1
   }
-  return multiplier
+  return 1
 }
 
 function start(chart: Chart): Session {
@@ -181,7 +180,7 @@ function start(chart: Chart): Session {
     )
     session.rank = rank()
     if (!session.failed) {
-      const hp = chart.hp
+      const hp = Math.fround(chart.hp)
       const change =
         result === 'miss'
           ? -(hp + 1) * (obj.end === undefined ? 0.0075 : 0.00375)

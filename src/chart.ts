@@ -1,6 +1,7 @@
 export interface Note {
   time: number
   lane: number
+  index?: number
   end?: number
   sounds?: number
   sampleSet?: number

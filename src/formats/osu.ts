@@ -130,7 +130,7 @@ export function parseOsu(text: string): Chart | null {
     const type = Number(parts[3])
     if (!Number.isFinite(x) || !Number.isFinite(time)) continue
     const lane = Math.min(keys - 1, Math.max(0, Math.floor((x * keys) / 512)))
-    const note: Note = { time, lane }
+    const note: Note = { time, lane, index: notes.length }
     const extras = (parts[5] ?? '').split(':')
     if (type & HOLD) {
       const end = Number(extras.shift()) + offset
