@@ -205,6 +205,7 @@ async function begin() {
   } catch (error) {
     say(error instanceof Error ? error.message : 'Could not start')
   }
+  await new Promise((done) => window.setTimeout(done))
   busy = false
   refresh(false)
 }
