@@ -325,7 +325,11 @@ async function restore(id: number) {
 const CALM = 900
 let calmAt = 0
 
+let seen = document.body.className
+
 new MutationObserver(() => {
+  if (document.body.className === seen) return
+  seen = document.body.className
   calmAt = performance.now() + CALM
 }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 

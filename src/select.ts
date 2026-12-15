@@ -151,6 +151,8 @@ function refresh(fade: boolean) {
   window.clearTimeout(swap)
   if (!fade) {
     paint()
+    jacket.classList.remove('out')
+    text.classList.remove('out')
     return
   }
   jacket.classList.add('out')
@@ -325,7 +327,7 @@ export function addSet(set: ChartSet, stay = false, select = true) {
   if (!stay) enter()
   entry.node.getBoundingClientRect()
   layout()
-  refresh(select && entries.length > 1)
+  if (entries[index] === entry) refresh(select && entries.length > 1)
 }
 
 const removeButton = byId('remove')
