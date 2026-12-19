@@ -63,6 +63,7 @@ src/options.ts       설정 화면 (원이 가운데로 와서 그 안에 항목
 src/preview.ts       곡 선택 화면 미리듣기 (<audio>, 미리듣기 지점부터 반복), 박자 효과용 소리 세기 측정
 src/pulse.ts         곡 선택 화면 박자 효과 (호가 박마다 부풀고, 호 바깥으로 작은 사각형이 흩어진다)
 src/result.ts        결과 화면
+src/timing.ts        타격 오차 통계(평균·중앙값·UR·분포)와 오프셋 보정(곡별 오프셋, 전역 오프셋 제안)
 src/rules/ruleset.ts 게임별 규칙 인터페이스 (Ruleset·Session)
 src/rules/osu.ts     osu!mania 규칙 (판정 범위·롱노트·점수·랭크)
 src/rules/stepmania.ts StepMania 규칙 (판정 범위·홀드·롤·지뢰·점수·등급·체력)
@@ -113,6 +114,7 @@ src/style.css
 - 오른쪽 위 `Settings` 를 누르면 왼쪽 호가 가운데로 와서 설정 화면이 된다(Esc·`Back` 으로 닫음). 항목: 음량, 스크롤 속도(1~40, 기본 8), 판정선 높이(화면 아래에서 8~45%, 기본 29% = 1080 기준 315px), 오디오 오프셋(±200ms, 양수면 노트가 늦게 온다), 배경 영상, 키 수별 키 배치.
 - 오른쪽 위 `Add files` 를 누르면 같은 식으로 원이 가운데로 와서 파일 추가 화면이 된다: 지원 포맷, 파일이 기기 밖으로 안 나간다는 안내, `Select files` 버튼. 곡이 들어오면 닫히고 그 곡이 선택된다.
 - 끝까지 친 판은 기록으로 남는다(점수·정확도·최대 콤보·랭크·판정 수·시각). 채보는 `.osu` 파일 내용의 해시(`Chart.hash`)로 구분해서, 파일을 지웠다 다시 넣어도 기록이 이어진다. 곡 정보 마지막 줄에 최고 기록과 플레이 횟수(`BEST S / 934,567 / 97.12% / 2 PLAYS`), 난이도 칩에 최고 랭크, 결과 화면에 `First play`·`New best / was …`·`Best …`. Esc 로 중단한 판과 자동 재생은 남기지 않는다.
+- 타격 오차 통계와 오프셋 보정(lazer 의 결과 화면 통계·`BeatmapOffsetControl`·`AudioOffsetAdjustControl` 과 같은 계산): 플레이 중 맞힌 판정의 오차(ms, 양수 = 늦음)를 모은다(`Judged.timed`, `Session.timing`). osu 는 미스가 아닌 모든 판정(롱노트 꼬리 포함), StepMania 는 미스가 아닌 탭, BMS 는 키를 눌러 난 판정(BAD 포함, 뗌·빈 POOR 제외). 결과 화면 오른쪽 칸에 분포 그래프(양쪽 50칸 + 가운데, 칸 폭은 최대 오차/50 올림, 검정 한 가지), `Average hit error`(`12.34 ms late`), `Unstable rate`(표준편차 x10), 곡별 오프셋(`-`·`+` 버튼과 `+`·`-` 키로 1ms 씩, ±50ms, 0.1 단위), `Calibrate using last play`. 보정값은 플레이 때의 곡별 오프셋 + 중앙값이고 UR 이 90 이상이면 `exp(-0.0116 * (UR - 90))` 만큼 줄인다. 맞힌 판정이 50개 미만이면 보정 버튼 대신 사유를 적는다. 자동 재생이면 곡별 오프셋 줄이 안 나온다. 곡별 오프셋은 설정 `offsets` 에 `세트 mark|음원 파일명` 으로 저장해 같은 음원을 쓰는 난이도가 함께 쓰고, 0 이 아니면 곡 정보 끝에 `OFFSET +4.2 MS` 로 적는다. 전역 오프셋 제안: 이번 세션에서 판정 50개 이상인 판마다 (그때의 전역 오프셋 + 중앙값)을 최대 50개 모아 평균을 반올림해 설정 화면 `Audio offset` 밑에 적고 `Apply suggested offset` 으로 넣는다(넣으면 모은 것을 비운다). 오프셋 부호는 lazer 와 반대다(여기는 양수면 노트가 늦게 온다, lazer 는 양수면 일찍). 검증은 가짜 오차 데이터와 자동 재생으로만 했다.
 - 백업: 설정 화면 `Backup` 줄의 `Export` 는 보관함 파일·플레이 기록·스킨·설정을 한 파일(`20261213-153045.dcb`, 내용은 무압축 zip: `manifest.json`·`settings.json`·`scores.json`·`files/N`·`skins/N`)로 내려받는다. `Import` 는 파일을 고르면 먼저 읽어서 개수를 보여 주고 버튼이 `Replace everything` 으로 바뀌며, 한 번 더 눌러야 기존 것을 전부 지우고 덮어쓴 뒤 새로 고친다(세 저장소를 한 트랜잭션으로 바꿔서 실패하면 아무것도 안 바뀐다). 저장 id 가 바뀌므로 설정 안의 스킨·마지막 곡 id 를 새 id 로 고쳐 쓴다. 이번 세션에만 남은 곡·스킨과 기본 수록 곡은 백업에 안 들어간다. 파일 전체를 메모리에 올리므로 아주 큰 보관함(수 GB)은 실패할 수 있다.
 - 검색·공유용 메타: `index.html` 에 설명·canonical·Open Graph·Twitter 카드·JSON-LD(`WebApplication`), `public/og.png`(1200x630 자체 제작 공유 이미지), `public/robots.txt`, `public/sitemap.xml`. 주소는 `https://dropchart.duckdns.org/` 로 박혀 있어서 도메인이 바뀌면 이 네 곳을 같이 고친다. 제목에는 다른 게임 이름을 쓰지 않고, 설명에만 호환 포맷으로 적는다.
 - PWA 로 설치할 수 있다: `public/manifest.webmanifest`, 아이콘 `public/icons/`(자체 제작: 원과 작은 사각형), 서비스 워커 `public/sw.js`(같은 출처 GET 을 캐시, 페이지 이동은 네트워크 우선·나머지는 캐시 우선 후 뒤에서 갱신). 한 번 연 뒤에는 오프라인에서도 열린다. 설치한 앱으로 열리면 창을 내용 기준 1920x1080 으로 맞추고 화면 가운데에 둔다(화면이 더 작으면 화면 크기까지). 오른쪽 위 `Install` 은 브라우저가 설치 가능하다고 알릴 때만 보인다(Chrome·Edge). 서비스 워커는 개발 서버에서는 등록하지 않는다.

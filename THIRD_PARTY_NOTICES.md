@@ -6,6 +6,8 @@ The osu!mania judgement, scoring, health, pause, scroll, bar line and star ratin
 
 The handling of legacy osu!mania skins (`skin.ini` defaults and lookups, element placement and animation timing) in `src/skin.ts` and `src/play/play.ts` is reimplemented from the same source. No skin images or sounds from osu! are included.
 
+The hit timing statistics and offset calibration in `src/timing.ts` (unstable rate, average and median hit error, timing distribution bins, suggested offsets) are reimplemented from the same source.
+
 ```
 Copyright (c) 2025 ppy Pty Ltd <contact@ppy.sh>.
 

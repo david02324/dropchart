@@ -196,7 +196,7 @@ function start(chart: Chart): Session {
       session.health = Math.min(1, Math.max(0, session.health + change))
       if (session.health <= 1e-7) session.failed = true
     }
-    events.push({ lane: obj.lane, tier: result, offset })
+    events.push({ lane: obj.lane, tier: result, offset, timed: result !== 'miss' })
   }
 
   function settle(obj: Obj) {

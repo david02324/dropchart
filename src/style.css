@@ -687,7 +687,8 @@ body.library.leaving .select-foot {
 }
 
 .remove.gone,
-.option-keys .gone {
+.option-keys .gone,
+.option-note .gone {
   opacity: 0;
   pointer-events: none;
 }
@@ -1190,8 +1191,102 @@ html.skinned #play.on:not(.halt) * {
   max-width: 480px;
 }
 
-.result-body p {
+.result-body p,
+.result-timing p {
   margin: 0;
+}
+
+.result-timing {
+  flex: 0 1 420px;
+  min-width: 300px;
+  margin-left: 64px;
+}
+
+.graph {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 120px;
+  margin-top: 18px;
+}
+
+.graph::before,
+.graph::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  height: 4px;
+  background: var(--ink);
+}
+
+.graph::before {
+  top: -6px;
+}
+
+.graph::after {
+  bottom: -6px;
+}
+
+.graph i {
+  flex: 1;
+  min-width: 0;
+  height: 2%;
+  background: var(--ink);
+  transition: height 300ms ease;
+}
+
+.graph i.none {
+  background: var(--mute);
+  opacity: 0.5;
+}
+
+.graph-axis {
+  position: relative;
+  height: 16px;
+  margin: 10px 0 14px;
+}
+
+.graph-axis span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+
+.tune {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.tune .add {
+  min-width: 20px;
+  text-align: center;
+}
+
+.tune span {
+  min-width: 5.5em;
+  text-align: right;
+}
+
+.result-tools {
+  padding: 14px 0 10px;
+  border-top: 1px solid var(--line);
+}
+
+.result-note {
+  white-space: normal;
+  line-height: 1.7;
+}
+
+.result-timing .add:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.result-timing .gone {
+  display: none;
 }
 
 .result-score {

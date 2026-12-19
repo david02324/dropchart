@@ -86,7 +86,7 @@ function start(chart: Chart): Session {
     session.verdict = gauge >= BORDER[keys] ? 'Clear' : 'Failed'
   }
 
-  function settle(obj: Obj, tier: number, early: number) {
+  function settle(obj: Obj, tier: number, early: number, timed = false) {
     obj.tier = tier
     obj.done = true
     obj.holding = false
@@ -101,7 +101,7 @@ function start(chart: Chart): Session {
     session.accuracy = session.score / (judged * 2)
     session.rank = GRADES.find(([least]) => session.accuracy * 9 >= least)![1]
     fill(tier < 2 ? gain : tier === 2 ? gain / 2 : LOSS[tier])
-    events.push({ lane: obj.lane, tier: IDS[tier], offset: -early, flash: tier < 3 })
+    events.push({ lane: obj.lane, tier: IDS[tier], offset: -early, flash: tier < 3, timed })
   }
 
   const session: Session = {
@@ -158,13 +158,13 @@ function start(chart: Chart): Session {
       }
       const early = target.start - time
       if (target.end === undefined) {
-        settle(target, tier, early)
+        settle(target, tier, early, true)
         return
       }
       target.head = tier
       target.holding = true
       active[laneIndex] = target
-      events.push({ lane: laneIndex, tier: IDS[tier], offset: -early, quiet: true, flash: true })
+      events.push({ lane: laneIndex, tier: IDS[tier], offset: -early, quiet: true, flash: true, timed: true })
     },
 
     release(laneIndex, time) {

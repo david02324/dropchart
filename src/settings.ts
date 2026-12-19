@@ -14,9 +14,10 @@ export interface Settings {
   skins: { id: number; name: string; mark?: string }[]
   hitsounds: boolean
   muted: boolean
+  offsets: Record<string, number>
 }
 
-const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, line: 29, keys: {}, skins: [], hitsounds: true, muted: false }
+const DEFAULTS: Settings = { video: true, volume: 0.7, speed: 8, offset: 0, line: 29, keys: {}, skins: [], hitsounds: true, muted: false, offsets: {} }
 
 function load(): Settings {
   try {

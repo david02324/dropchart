@@ -173,6 +173,25 @@ Added charts stay in this browser until removed.</p>
         <ul id="result-counts" class="counts"></ul>
         <p class="meta">Enter back</p>
       </div>
+      <div class="result-timing">
+        <p class="meta">Timing distribution</p>
+        <div id="result-graph" class="graph"></div>
+        <div id="result-axis" class="graph-axis meta"></div>
+        <dl class="result-lines">
+          <div><dt class="meta">Average hit error</dt><dd id="result-error"></dd></div>
+          <div><dt class="meta">Unstable rate</dt><dd id="result-ur"></dd></div>
+          <div id="result-tune">
+            <dt class="meta">Audio offset (this song)</dt>
+            <dd class="tune">
+              <button id="result-lower" class="add meta" type="button" aria-label="Lower offset">-</button>
+              <span id="result-offset"></span>
+              <button id="result-raise" class="add meta" type="button" aria-label="Raise offset">+</button>
+            </dd>
+          </div>
+        </dl>
+        <p class="result-tools"><button id="result-calibrate" class="add meta" type="button">Calibrate using last play</button></p>
+        <p id="result-note" class="meta result-note"></p>
+      </div>
     </section>
 
     <div id="orb" class="orb" data-show="">

@@ -191,7 +191,7 @@ function start(chart: Chart): Session {
         note.missed = !shown
         note.done = true
       } else if (note.tap === 'miss') note.missed = true
-      events.push({ lane: note.lane, tier, offset: last.offset, flash: shown })
+      events.push({ lane: note.lane, tier, offset: note.offset, flash: shown, timed: note.tap !== 'miss' })
     }
   }
 

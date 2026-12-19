@@ -11,6 +11,7 @@ export interface Judged {
   offset: number
   quiet?: boolean
   flash?: boolean
+  timed?: boolean
 }
 
 export interface ObjectView {
@@ -36,6 +37,7 @@ export interface Session {
   failed: boolean
   border?: number
   verdict?: string
+  timing?: { errors: number[]; total: number }
   finished: boolean
   press(lane: number, time: number): void
   release(lane: number, time: number): void

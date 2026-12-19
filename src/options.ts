@@ -6,6 +6,7 @@ import { usage } from './library.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
 import { bindingFor, save, settings } from './settings.ts'
 import { onSkins } from './skins.ts'
+import { clearHistory, signed, suggestion } from './timing.ts'
 
 const COUNTS: (number | string)[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '5S', '7S']
 
@@ -46,8 +47,35 @@ export function startOptions() {
   const speed = slider(1, 40, 1, settings.speed, (value) => String(value), (value) => {
     settings.speed = value
   })
-  const offset = slider(-200, 200, 1, settings.offset, (value) => `${value > 0 ? '+' : ''}${value} ms`, (value) => {
+  const offset = slider(-200, 200, 1, settings.offset, (value) => signed(value), (value) => {
     settings.offset = value
+  })
+  const offsetNote = el('p', 'meta option-note', '')
+  const applyOffset = el('button', 'add meta', 'Apply suggested offset')
+  applyOffset.setAttribute('type', 'button')
+  const several = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+  function paintOffset() {
+    const hint = suggestion()
+    const close = hint !== undefined && Math.abs(hint.value - settings.offset) < 1
+    applyOffset.classList.toggle('gone', !hint || close)
+    const text = !hint
+      ? 'Hitting late? Raise the offset. Hitting early? Lower it. Play a few charts to receive a suggested offset.'
+      : close
+        ? `Based on the last ${several(hint.plays, 'play')}, your offset is set correctly.`
+        : `Based on the last ${several(hint.plays, 'play')}, the suggested offset is ${signed(hint.value)}.`
+    offsetNote.replaceChildren(text, ' ', applyOffset)
+  }
+  offset.input.addEventListener('input', paintOffset)
+  applyOffset.addEventListener('click', () => {
+    const hint = suggestion()
+    if (hint) {
+      settings.offset = hint.value
+      offset.input.value = String(hint.value)
+      offset.value.textContent = signed(hint.value)
+      save()
+    }
+    clearHistory()
+    paintOffset()
   })
   const line = slider(8, 45, 1, settings.line, (value) => `${value}%`, (value) => {
     settings.line = value
@@ -148,7 +176,6 @@ export function startOptions() {
   backupRow.append(exporter, importer, chooser)
   let pending: Backup | undefined
   let busy = false
-  const several = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
   const summary = (files: number, scores: number, skins: number) => `${several(files, 'chart file')}, ${several(scores, 'play')}, ${several(skins, 'skin')}`
   function resetBackup(note: string) {
     pending = undefined
@@ -205,7 +232,7 @@ export function startOptions() {
     row('Scroll speed', speed.input, speed.value),
     row('Judgement line', line.input, line.value),
     row('Audio offset', offset.input, offset.value),
-    el('p', 'meta option-note', 'Hitting late? Raise the offset. Hitting early? Lower it.'),
+    offsetNote,
     row('Background video', video),
     row('Skin', skinName),
     row('Hit sounds', sounds),
@@ -225,6 +252,7 @@ export function startOptions() {
     waiting = -1
     paintKeys()
     if (on) void showLibrary()
+    if (on) paintOffset()
     if (!busy) resetBackup('')
     paintSkins()
     toggle.blur()

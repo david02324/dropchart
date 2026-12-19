@@ -9,6 +9,7 @@ import { preview, stopPreview } from './preview.ts'
 import { startOptions } from './options.ts'
 import { startPulse } from './pulse.ts'
 import { showResult } from './result.ts'
+import { chartOffset, offsetKey, signed, track } from './timing.ts'
 import { osuMania } from './rules/osu.ts'
 import { stepMania } from './rules/stepmania.ts'
 import { bms } from './rules/bms.ts'
@@ -129,6 +130,8 @@ function paint() {
       ? `Best ${top.rank} / ${top.score.toLocaleString('en-US')} / ${(top.accuracy * 100).toFixed(2)}% / ${plural(plays(chart.hash), 'play')}`
       : 'No plays yet',
   )
+  const tuned = chartOffset(offsetKey(entry.set, chart))
+  if (tuned) facts.push(`Offset ${signed(tuned, 1)}`)
   stats.textContent = facts.join('\n')
   diffs.replaceChildren(
     ...entry.set.charts.map((item, at) => {
@@ -240,7 +243,8 @@ async function begin() {
           at: Date.now(),
         })
       }
-      await showResult(chart, rules, session, before?.score)
+      if (!AUTO && session.timing) track(session.timing)
+      await showResult(chart, rules, session, before?.score, AUTO ? undefined : offsetKey(entry.set, chart))
     }
   } catch (error) {
     dismiss()

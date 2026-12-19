@@ -11,6 +11,7 @@ import { openVideo, type Backdrop } from './video.ts'
 import { openBga, type Bga } from './bga.ts'
 import { loadKit, type Kit } from './keysounds.ts'
 import { activeSkin, prepare, type Frames, type StageLook } from '../skin.ts'
+import { chartOffset, offsetKey } from '../timing.ts'
 import { dismiss, introduced, moveCorner, toCentre, toCorner } from '../orb.ts'
 
 const LEAD = 1500
@@ -135,6 +136,9 @@ export async function play(
   const backCtx = back.getContext('2d')!
   back.classList.toggle('on', backdrop !== undefined)
   const session = ruleset.start(chart)
+  const timing = { errors: [] as number[], total: 0 }
+  session.timing = timing
+  const tuneKey = offsetKey(set, listed)
   const labels = new Map(ruleset.tiers.map((tier) => [tier.id, tier.label.toUpperCase()]))
   const position = scroller(chart)
   const bars = barLines(chart)
@@ -274,7 +278,7 @@ export async function play(
       return failedFrom + spent - (spent * spent) / (FAIL_LENGTH * 2)
     }
     if (halted) return clock
-    const raw = (audio.currentTime - startAt) * 1000 - latency - settings.offset
+    const raw = (audio.currentTime - startAt) * 1000 - latency - settings.offset - chartOffset(tuneKey)
     const guess = clock + (now - clockAt)
     clock = Math.abs(raw - guess) > 12 ? raw : guess + (raw - guess) * 0.05
     clockAt = now
@@ -1155,6 +1159,8 @@ export async function play(
       }
       session.advance(time)
       for (const judged of session.drain()) {
+        if (judged.timed) timing.errors.push(judged.offset)
+        timing.total++
         if (judged.flash ?? judged.tier !== 'miss') flashAt[judged.lane] = time
         if (!judged.quiet && session.combo === 0) bga?.miss(time)
         if (judged.quiet) continue
