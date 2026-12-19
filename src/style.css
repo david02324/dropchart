@@ -214,6 +214,7 @@ body:not(.loading):not(.asleep) .start .when-ready {
 
 .info,
 .wheel,
+.seek,
 .select-top,
 .select-foot {
   opacity: 0;
@@ -222,6 +223,7 @@ body:not(.loading):not(.asleep) .start .when-ready {
 }
 
 .library .wheel,
+.library .seek,
 .library .select-top,
 .library .select-foot,
 .library:not(.filled) .empty-info,
@@ -288,15 +290,19 @@ body.asleep:not(.library) .disc {
 
 body.library.settings .stage .info,
 body.library.settings .stage .wheel,
+body.library.settings .stage .seek,
 body.library.settings .select-foot,
 body.library.adding .stage .info,
 body.library.about .stage .info,
 body.library.about .stage .wheel,
+body.library.about .stage .seek,
 body.library.about .select-foot,
 body.library.skins .stage .info,
 body.library.skins .stage .wheel,
+body.library.skins .stage .seek,
 body.library.skins .select-foot,
 body.library.adding .stage .wheel,
+body.library.adding .stage .seek,
 body.library.adding .select-foot {
   opacity: 0;
   pointer-events: none;
@@ -323,6 +329,7 @@ body.library.starting .disc {
 
 body.library.starting .stage .info,
 body.library.starting .stage .wheel,
+body.library.starting .stage .seek,
 body.library.starting .select-top,
 body.library.starting .select-foot {
   opacity: 0;
@@ -337,6 +344,7 @@ body.library.returning .stage .info {
 
 body.library.leaving .stage .info,
 body.library.leaving .stage .wheel,
+body.library.leaving .stage .seek,
 body.library.leaving .select-top,
 body.library.leaving .select-foot {
   opacity: 0;
@@ -707,6 +715,83 @@ body.library.leaving .select-foot {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.seek {
+  position: absolute;
+  top: 64px;
+  right: 40px;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+}
+
+.games {
+  display: flex;
+  gap: 6px;
+}
+
+.game {
+  padding: 3px 7px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background var(--fade),
+    color var(--fade),
+    opacity var(--fade);
+}
+
+.game:hover {
+  opacity: 0.5;
+}
+
+.game.on {
+  background: var(--ink);
+  color: var(--paper);
+  opacity: 1;
+}
+
+.seek input {
+  width: 220px;
+  padding: 3px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  text-transform: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.seek input::placeholder {
+  color: var(--mute);
+  text-transform: uppercase;
+  opacity: 1;
+}
+
+.nomatch-note {
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  margin: -0.7em 0 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease;
+}
+
+body.library:not(.settings):not(.adding):not(.skins):not(.about):not(.starting):not(.leaving) .nomatch .nomatch-note {
+  opacity: 1;
+}
+
+body.library.filled .nomatch .info:not(.empty-info) {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0ms;
 }
 
 .song {

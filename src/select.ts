@@ -37,6 +37,7 @@ interface Entry {
   chart: number
   node: HTMLElement
   art: Map<string, string>
+  hay: string
 }
 
 const root = byId('select')
@@ -51,8 +52,13 @@ const creator = byId('creator')
 const diffs = byId('diffs')
 const stats = byId('stats')
 const count = byId('count')
+const seek = byId<HTMLInputElement>('seek')
+const games = byId('games')
 
-const entries: Entry[] = []
+const all: Entry[] = []
+let entries: Entry[] = []
+let only: Chart['format'] | '' = ''
+let stray: Entry | undefined
 let index = 0
 let swap = 0
 let scrolled = 0
@@ -167,6 +173,49 @@ function refresh(fade: boolean) {
   }, SWAP)
 }
 
+function paintGames() {
+  const present = [...new Set(all.map((entry) => entry.set.charts[0].format))]
+  if (only && !present.includes(only)) only = ''
+  const chip = (label: string, value: Chart['format'] | '') => {
+    const node = el('button', value === only ? 'game meta on' : 'game meta', label)
+    node.setAttribute('type', 'button')
+    node.addEventListener('click', () => {
+      node.blur()
+      if (only === value) return
+      only = value
+      filter()
+    })
+    return node
+  }
+  games.replaceChildren(...(present.length > 1 ? [chip('All', ''), ...present.map((format) => chip(RULES[format].name, format))] : []))
+}
+
+function sift(keep = entries[index] ?? stray): boolean {
+  stray = keep
+  const terms = seek.value.toLowerCase().split(/\s+/).filter(Boolean)
+  paintGames()
+  entries = all.filter((entry) => (!only || entry.set.charts[0].format === only) && terms.every((term) => entry.hay.includes(term)))
+  for (const entry of all) {
+    if (entries.includes(entry)) continue
+    entry.node.style.opacity = '0'
+    entry.node.classList.add('far')
+    entry.node.classList.remove('on')
+  }
+  const at = keep ? entries.indexOf(keep) : -1
+  index = Math.max(0, at)
+  const total = all.length === 1 ? '1 song' : `${all.length} songs`
+  count.textContent = entries.length === all.length ? total : `${entries.length} of ${total}`
+  root.classList.toggle('nomatch', entries.length === 0 && all.length > 0)
+  layout()
+  return at >= 0
+}
+
+function filter() {
+  if (sift()) return
+  moved = true
+  refresh(true)
+}
+
 function layout() {
   const height = stage.clientHeight
   const unit = Math.min(1.3, Math.max(0.7, height / 900))
@@ -212,6 +261,7 @@ async function begin() {
   const chart = current(entry)
   const rules = RULES[chart.format]
   say('')
+  seek.blur()
   stopPreview()
   if (entry.set.mark) {
     settings.last = { mark: entry.set.mark, version: chart.version, stored: entry.set.stored }
@@ -309,29 +359,31 @@ function leave() {
 export function addSet(set: ChartSet, stay = false, select = true) {
   for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
   set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
-  const entry: Entry = { set, chart: 0, node: songRow(set), art: new Map() }
+  const hay = [set.source, ...set.charts.flatMap((chart) => [chart.title, chart.artist, chart.creator])].join('\n').toLowerCase()
+  const entry: Entry = { set, chart: 0, node: songRow(set), art: new Map(), hay }
   entry.node.style.opacity = '0'
   entry.node.addEventListener('click', () => {
     if (entries[index] === entry) void begin()
-    else go(entries.indexOf(entry))
+    else if (entries.includes(entry)) go(entries.indexOf(entry))
   })
-  let at = entries.length
+  let at = all.length
   const id = set.stored
   if (!select && id !== undefined) {
-    const later = entries.findIndex((other) => other.set.stored !== undefined && other.set.stored > id)
+    const later = all.findIndex((other) => other.set.stored !== undefined && other.set.stored > id)
     if (later >= 0) at = later
   }
-  entries.splice(at, 0, entry)
+  all.splice(at, 0, entry)
   wheel.append(entry.node)
-  count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
-  if (select || entries.length === 1) index = at
-  else if (at <= index) index += 1
+  if (select) {
+    seek.value = ''
+    only = ''
+  }
   document.body.classList.add('filled')
   byId('empty').inert = true
   if (!stay) enter()
   entry.node.getBoundingClientRect()
-  layout()
-  if (entries[index] === entry) refresh(select && entries.length > 1)
+  sift(select || all.length === 1 ? entry : entries[index])
+  if (entries[index] === entry) refresh(select && all.length > 1)
 }
 
 const removeButton = byId('remove')
@@ -349,7 +401,7 @@ removeButton.addEventListener('click', () => {
   removeButton.blur()
   if (!entry || entry.set.bundled || busy) return
   const stored = entry.set.stored
-  const victims = stored === undefined ? [entry] : entries.filter((other) => other.set.stored === stored)
+  const victims = stored === undefined ? [entry] : all.filter((other) => other.set.stored === stored)
   if (!armed) {
     armed = true
     removeButton.textContent = victims.length > 1 ? `Click again to remove all ${victims.length} songs from this file` : 'Click again to remove'
@@ -357,18 +409,16 @@ removeButton.addEventListener('click', () => {
   }
   if (stored !== undefined) void forgetFile(stored)
   known.delete(entry.set.origin ?? entry.set.mark ?? '')
+  const left = entries.filter((other) => !victims.includes(other))
+  const next = entries.slice(index).find((other) => !victims.includes(other)) ?? left[left.length - 1]
   for (const victim of victims) {
     for (const url of victim.art.values()) URL.revokeObjectURL(url)
-    const at = entries.indexOf(victim)
-    entries.splice(at, 1)
-    if (at < index) index--
+    all.splice(all.indexOf(victim), 1)
     victim.node.style.opacity = '0'
     window.setTimeout(() => victim.node.remove(), 320)
   }
-  index = Math.max(0, Math.min(index, entries.length - 1))
-  count.textContent = entries.length === 1 ? '1 song' : `${entries.length} songs`
-  if (entries.length === 0) {
-    index = 0
+  sift(next)
+  if (all.length === 0) {
     stopPreview()
     document.body.classList.remove('filled')
     byId('empty').inert = false
@@ -377,6 +427,8 @@ removeButton.addEventListener('click', () => {
   layout()
   refresh(true)
 })
+
+seek.addEventListener('input', filter)
 
 window.addEventListener('resize', layout)
 
@@ -391,11 +443,21 @@ diffs.addEventListener(
 window.addEventListener('keydown', (event) => {
   if (busy || !started() || event.metaKey || event.ctrlKey || event.altKey) return
   if (event.key === 'Escape') {
-    leave()
+    if (seek.value) {
+      seek.value = ''
+      filter()
+    } else {
+      seek.blur()
+      leave()
+    }
     return
   }
-  if (entries.length === 0) return
+  if (event.key.length === 1 && all.length > 0) {
+    if (document.activeElement !== seek && (event.key !== ' ' || seek.value)) seek.focus()
+    return
+  }
   const entry = entries[index]
+  if (!entry) return
   if (event.key === 'ArrowUp') go(index - 1)
   else if (event.key === 'ArrowDown') go(index + 1)
   else if (event.key === 'ArrowLeft') pick(entry.chart - 1)
