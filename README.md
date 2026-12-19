@@ -1,4 +1,4 @@
-# Dropchart
+# Orbiculus
 
 Drop a rhythm game chart file and play it in your browser. Files stay on your device.
 
@@ -9,4 +9,4 @@ npm install
 npm run dev
 ```
 
-Dropchart is not affiliated with or endorsed by any of the games whose chart formats it reads.
+Orbiculus is not affiliated with or endorsed by any of the games whose chart formats it reads.

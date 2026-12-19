@@ -1,6 +1,6 @@
 {
-  "name": "Dropchart",
-  "short_name": "Dropchart",
+  "name": "Orbiculus",
+  "short_name": "Orbiculus",
   "description": "Web rhythm game chart player. Files stay on your device.",
   "start_url": "./",
   "scope": "./",

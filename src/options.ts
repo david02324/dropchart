@@ -221,7 +221,7 @@ export function startOptions() {
       importer.textContent = 'Replace everything'
       backupNote.textContent = `${file.name}: ${summary(pending.manifest.files.length, pending.scores.length, pending.manifest.skins.length)}. Replaces everything here.`
     } catch {
-      resetBackup('That file is not a Dropchart backup.')
+      resetBackup('That file is not a Orbiculus backup.')
     }
     busy = false
   })

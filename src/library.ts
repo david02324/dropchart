@@ -1,4 +1,4 @@
-const NAME = 'dropchart'
+const NAME = 'orbiculus'
 const STORE = 'files'
 
 export interface StoredFile {

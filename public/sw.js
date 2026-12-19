@@ -1,4 +1,4 @@
-const CACHE = 'dropchart-v1'
+const CACHE = 'orbiculus-v1'
 
 self.addEventListener('install', () => self.skipWaiting())
 

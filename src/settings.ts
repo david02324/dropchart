@@ -1,6 +1,6 @@
 import { layoutFor } from './play/keys.ts'
 
-const KEY = 'dropchart.settings'
+const KEY = 'orbiculus.settings'
 
 export interface Settings {
   video: boolean

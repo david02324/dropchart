@@ -2,11 +2,11 @@ import { Zip, ZipPassThrough, strFromU8, strToU8, unzipSync } from 'fflate'
 import { replaceAll, run, storedFile, storedIds } from './library.ts'
 import type { Settings } from './settings.ts'
 
-const KEY = 'dropchart.settings'
+const KEY = 'orbiculus.settings'
 const VERSION = 1
 
 interface Manifest {
-  app: 'dropchart'
+  app: 'orbiculus' | 'dropchart'
   version: number
   files: { id: number; name: string; added?: number }[]
   skins: { id: number; name: string }[]
@@ -32,7 +32,7 @@ export async function exportAll(): Promise<{ files: number; scores: number; skin
     zip.add(entry)
     entry.push(bytes, true)
   }
-  const manifest: Manifest = { app: 'dropchart', version: VERSION, files: [], skins: [] }
+  const manifest: Manifest = { app: 'orbiculus', version: VERSION, files: [], skins: [] }
   for (const id of await storedIds()) {
     const file = (await storedFile(id)) as { id: number; name: string; bytes: Uint8Array; added?: number } | undefined
     if (!file) continue
@@ -70,7 +70,7 @@ export async function readBackup(file: File): Promise<Backup> {
     return JSON.parse(strFromU8(bytes))
   }
   const manifest = text('manifest.json') as Manifest
-  if (manifest.app !== 'dropchart' || manifest.version !== VERSION || !Array.isArray(manifest.files) || !Array.isArray(manifest.skins)) throw new Error('format')
+  if ((manifest.app !== 'orbiculus' && manifest.app !== 'dropchart') || manifest.version !== VERSION || !Array.isArray(manifest.files) || !Array.isArray(manifest.skins)) throw new Error('format')
   const scores = text('scores.json') as unknown[]
   const settings = text('settings.json') as Partial<Settings>
   if (!Array.isArray(scores) || typeof settings !== 'object' || settings === null) throw new Error('format')
