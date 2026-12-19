@@ -13,12 +13,13 @@ let opening: Promise<IDBDatabase> | undefined
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(NAME, 3)
+    const request = indexedDB.open(NAME, 4)
     request.onupgradeneeded = () => {
       const db = request.result
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true })
       if (!db.objectStoreNames.contains('scores')) db.createObjectStore('scores', { autoIncrement: true })
       if (!db.objectStoreNames.contains('skins')) db.createObjectStore('skins', { autoIncrement: true })
+      if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'id' })
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -72,6 +73,7 @@ export async function storedFile(id: number): Promise<StoredFile | undefined> {
 export async function forgetFile(id: number): Promise<void> {
   try {
     await run(STORE, 'readwrite', (store) => store.delete(id))
+    await run('meta', 'readwrite', (store) => store.delete(id))
   } catch {
     return
   }
@@ -85,9 +87,9 @@ export function replaceAll(
   return open().then(
     (db) =>
       new Promise((resolve, reject) => {
-        const transaction = db.transaction([STORE, 'scores', 'skins'], 'readwrite')
+        const transaction = db.transaction([STORE, 'scores', 'skins', 'meta'], 'readwrite')
         const ids = { files: [] as number[], skins: [] as number[] }
-        for (const name of [STORE, 'scores', 'skins']) transaction.objectStore(name).clear()
+        for (const name of [STORE, 'scores', 'skins', 'meta']) transaction.objectStore(name).clear()
         files.forEach((file, at) => {
           const request = transaction.objectStore(STORE).add(file)
           request.onsuccess = () => (ids.files[at] = Number(request.result))

@@ -5,7 +5,8 @@ import { known, storeFile, storedFile, storedIds } from './library.ts'
 import { keepOffline, startInstall } from './install.ts'
 import { applyMute, onPreview } from './preview.ts'
 import { definePanel, openPanel, showPanel } from './panel.ts'
-import { addSet, enter, go, hush, resume } from './select.ts'
+import { addSet, addSets, enter, go, hush, onLoad, outline, prepare, resume } from './select.ts'
+import { CACHE, forget, listings, remember, revive } from './cache.ts'
 import { loadScores } from './scores.ts'
 import { save, settings } from './settings.ts'
 import { addSkin, applyCursor } from './skin.ts'
@@ -36,6 +37,10 @@ function adopt(mark: string, sets: ChartSet[], stored: number | undefined): Char
   return playable
 }
 
+function note(id: number | undefined, name: string, size: number, sets: ChartSet[]) {
+  if (id !== undefined) remember({ id, version: CACHE, name, size, sets: sets.map(outline) })
+}
+
 async function takeChart(name: string, data: Uint8Array) {
   const mark = `${name}/${data.length}`
   if (known.has(mark)) {
@@ -51,6 +56,7 @@ async function takeChart(name: string, data: Uint8Array) {
   known.add(mark)
   const playable = adopt(mark, sets, await storeFile(name, data))
   playable.forEach((set, at) => addSet(set, false, at === 0))
+  note(playable[0].stored, name, data.length, playable)
   showPanel('')
   const amount = playable.length > 1 ? `Imported ${playable.length} songs.` : 'Imported.'
   if (playable[0].stored === undefined) say('Imported for this session only. The browser would not save it.')
@@ -317,10 +323,20 @@ async function restore(id: number) {
     if (sets.length === 0) return
     known.add(mark)
     for (const set of sets) addSet(set, true, false)
+    note(id, file.name, file.bytes.length, sets)
   } catch {
     return
   }
 }
+
+onLoad(async (id) => {
+  const file = await storedFile(id)
+  if (!file) throw new Error('missing')
+  const sets = adopt(`${file.name}/${file.bytes.length}`, await importBytes(file.name, file.bytes), file.id)
+  for (const set of sets) prepare(set)
+  note(id, file.name, file.bytes.length, sets)
+  return sets
+})
 
 const CALM = 900
 let calmAt = 0
@@ -351,14 +367,20 @@ async function start() {
   await loadScores()
   await loadBundled()
   keepOffline()
-  if (first !== undefined) await restore(first)
+  const ids = await storedIds()
+  const listed = new Map((await listings()).map((listing) => [listing.id, listing]))
+  const cached = ids.flatMap((id) => listed.get(id) ?? [])
+  for (const listing of cached) known.add(`${listing.name}/${listing.size}`)
+  addSets(cached.flatMap(revive))
+  if (first !== undefined && !listed.has(first)) await restore(first)
   resume()
   if (document.querySelectorAll('#wheel .song').length === 0) ready()
-  for (const id of await storedIds()) {
-    if (id === first) continue
+  for (const id of ids) {
+    if (id === first || listed.has(id)) continue
     await idle()
     await restore(id)
   }
+  for (const id of listed.keys()) if (!ids.includes(id)) forget(id)
 }
 
 if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {

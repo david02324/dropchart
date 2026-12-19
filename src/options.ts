@@ -155,7 +155,7 @@ export function startOptions() {
     bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : `${Math.round(bytes / 2 ** 20)} MB`
   async function showLibrary() {
     const now = await usage()
-    library.textContent = now ? `${size(now.used)} of ${size(now.quota)}` : 'Not available'
+    library.textContent = now ? `${size(now.used)} used` : 'Not available'
     libraryNote.textContent = !now
       ? 'This browser cannot keep your charts between visits.'
       : now.persistent

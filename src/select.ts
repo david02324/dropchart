@@ -1,5 +1,6 @@
 import { dismiss, introduce } from './orb.ts'
-import { keyName, type Chart, type ChartSet } from './chart.ts'
+import { keyName, type Brief, type Chart, type ChartSet } from './chart.ts'
+import type { Outline } from './cache.ts'
 import { byId, el, say } from './dom.ts'
 import { forgetFile, known } from './library.ts'
 import { openPanel } from './panel.ts'
@@ -95,6 +96,81 @@ function current(entry: Entry): Chart {
   return entry.set.charts[entry.chart]
 }
 
+function brief(chart: Chart): Brief {
+  if (chart.brief) return chart.brief
+  return {
+    taps: chart.notes.filter((note) => note.end === undefined && note.kind !== 'mine' && note.kind !== 'fake').length,
+    holds: chart.notes.filter((note) => note.end !== undefined && note.kind !== 'fake').length,
+    length: chart.notes.length ? chart.duration - chart.notes[0].time : 0,
+    tempo: tempo(chart),
+    facts: RULES[chart.format].facts(chart),
+    rating: RULES[chart.format].rating(chart),
+  }
+}
+
+export function prepare(set: ChartSet) {
+  for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
+  set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
+}
+
+export function outline(set: ChartSet): Outline {
+  return {
+    folder: set.folder,
+    source: set.source,
+    skipped: set.skipped,
+    charts: set.charts.map((chart) => ({
+      format: chart.format,
+      title: chart.title,
+      artist: chart.artist,
+      creator: chart.creator,
+      version: chart.version,
+      keys: chart.keys,
+      scratch: chart.scratch,
+      audioFile: chart.audioFile,
+      od: chart.od,
+      hp: chart.hp,
+      duration: chart.duration,
+      stars: chart.stars,
+      level: chart.level,
+      hash: chart.hash,
+      file: chart.file,
+      random: chart.random,
+      scroll: [],
+      notes: [],
+      brief: brief(chart),
+    })),
+  }
+}
+
+let loader: ((stored: number) => Promise<ChartSet[]>) | undefined
+const loading = new Map<number, Promise<void>>()
+
+export function onLoad(load: (stored: number) => Promise<ChartSet[]>) {
+  loader = load
+}
+
+function ensure(entry: Entry): Promise<void> {
+  const id = entry.set.stored
+  if (!entry.set.lite || id === undefined || !loader) return Promise.resolve()
+  let job = loading.get(id)
+  if (!job) {
+    job = loader(id)
+      .then((sets) => {
+        for (const other of all) {
+          if (other.set.stored !== id || !other.set.lite) continue
+          const full = sets.find((set) => set.mark === other.set.mark)
+          if (!full) continue
+          const was = current(other)
+          other.set = full
+          other.chart = Math.max(0, full.charts.findIndex((chart) => chart.hash === was.hash && chart.version === was.version))
+        }
+      })
+      .finally(() => loading.delete(id))
+    loading.set(id, job)
+  }
+  return job
+}
+
 function artUrl(entry: Entry): string | undefined {
   const name = current(entry).backgroundFile?.replace(/\\/g, '/').toLowerCase()
   if (!name) return undefined
@@ -112,23 +188,35 @@ function paint() {
   const entry = entries[index]
   if (!entry) return
   const chart = current(entry)
-  const url = artUrl(entry)
-  jacket.classList.toggle('empty', !url)
-  if (url) art.src = url
-  else art.removeAttribute('src')
+  const lite = entry.set.lite === true
+  if (lite) {
+    ensure(entry).then(
+      () => {
+        if (entries[index] !== entry) return
+        if (entry.set.lite) say(`Could not read ${entry.set.source}`)
+        else refresh(false)
+      },
+      () => {
+        if (entries[index] === entry) say(`Could not read ${entry.set.source}`)
+      },
+    )
+  } else {
+    const url = artUrl(entry)
+    jacket.classList.toggle('empty', !url)
+    if (url) art.src = url
+    else art.removeAttribute('src')
+  }
   title.textContent = chart.title || entry.set.source
   artist.textContent = chart.artist
   creator.textContent = chart.creator ? `Charted by ${chart.creator}` : ''
-  if (!busy && !quiet) preview(entry.set, chart)
+  if (!busy && !quiet && !lite) preview(entry.set, chart)
   showRemove()
-  const holds = chart.notes.filter((note) => note.end !== undefined && note.kind !== 'fake').length
-  const taps = chart.notes.filter((note) => note.end === undefined && note.kind !== 'mine' && note.kind !== 'fake').length
-  const length = chart.notes.length ? chart.duration - chart.notes[0].time : 0
+  const about = brief(chart)
   const facts = [
     RULES[chart.format].name,
-    `${keyName(chart)} / ${plural(taps, 'note')} / ${plural(holds, 'hold')}`,
-    `${clock(Math.round(length))} / ${tempo(chart)} BPM`,
-    RULES[chart.format].facts(chart),
+    `${keyName(chart)} / ${plural(about.taps, 'note')} / ${plural(about.holds, 'hold')}`,
+    `${clock(Math.round(about.length))} / ${about.tempo} BPM`,
+    about.facts,
   ]
   const top = best(chart.hash)
   facts.push(
@@ -142,7 +230,7 @@ function paint() {
   diffs.replaceChildren(
     ...entry.set.charts.map((item, at) => {
       const chip = el('li', at === entry.chart ? 'diff on' : 'diff', item.version || 'Untitled')
-      chip.append(el('span', '', RULES[item.format].rating(item)))
+      chip.append(el('span', '', brief(item).rating))
       const record = best(item.hash)
       if (record) chip.append(el('span', 'diff-rank', record.rank))
       chip.addEventListener('click', () => pick(at))
@@ -158,19 +246,18 @@ function paint() {
 
 function refresh(fade: boolean) {
   window.clearTimeout(swap)
-  if (!fade) {
+  const show = () => {
     paint()
-    jacket.classList.remove('out')
+    jacket.classList.toggle('out', entries[index]?.set.lite === true)
     text.classList.remove('out')
+  }
+  if (!fade) {
+    show()
     return
   }
   jacket.classList.add('out')
   text.classList.add('out')
-  swap = window.setTimeout(() => {
-    paint()
-    jacket.classList.remove('out')
-    text.classList.remove('out')
-  }, SWAP)
+  swap = window.setTimeout(show, SWAP)
 }
 
 function paintGames() {
@@ -195,8 +282,9 @@ function sift(keep = entries[index] ?? stray): boolean {
   const terms = seek.value.toLowerCase().split(/\s+/).filter(Boolean)
   paintGames()
   entries = all.filter((entry) => (!only || entry.set.charts[0].format === only) && terms.every((term) => entry.hay.includes(term)))
+  const kept = new Set(entries)
   for (const entry of all) {
-    if (entries.includes(entry)) continue
+    if (kept.has(entry)) continue
     entry.node.style.opacity = '0'
     entry.node.classList.add('far')
     entry.node.classList.remove('on')
@@ -258,10 +346,16 @@ async function begin() {
   const entry = entries[index]
   if (!entry || busy) return
   busy = true
-  const chart = current(entry)
-  const rules = RULES[chart.format]
   say('')
   seek.blur()
+  await ensure(entry).catch(() => undefined)
+  if (entry.set.lite) {
+    say(`Could not read ${entry.set.source}`)
+    busy = false
+    return
+  }
+  const chart = current(entry)
+  const rules = RULES[chart.format]
   stopPreview()
   if (entry.set.mark) {
     settings.last = { mark: entry.set.mark, version: chart.version, stored: entry.set.stored }
@@ -356,9 +450,8 @@ function leave() {
   byId('landing').inert = false
 }
 
-export function addSet(set: ChartSet, stay = false, select = true) {
-  for (const chart of set.charts) chart.stars = RULES[chart.format].stars(chart)
-  set.charts.sort((a, b) => a.keys - b.keys || (a.stars ?? 0) - (b.stars ?? 0))
+function place(set: ChartSet, select: boolean): Entry {
+  if (!set.lite) prepare(set)
   const hay = [set.source, ...set.charts.flatMap((chart) => [chart.title, chart.artist, chart.creator])].join('\n').toLowerCase()
   const entry: Entry = { set, chart: 0, node: songRow(set), art: new Map(), hay }
   entry.node.style.opacity = '0'
@@ -374,6 +467,22 @@ export function addSet(set: ChartSet, stay = false, select = true) {
   }
   all.splice(at, 0, entry)
   wheel.append(entry.node)
+  return entry
+}
+
+export function addSets(sets: ChartSet[]) {
+  if (sets.length === 0) return
+  const added = sets.map((set) => place(set, false))
+  document.body.classList.add('filled')
+  byId('empty').inert = true
+  added[0].node.getBoundingClientRect()
+  const chosen = entries[index]
+  sift(chosen ?? added[0])
+  if (!chosen) refresh(false)
+}
+
+export function addSet(set: ChartSet, stay = false, select = true) {
+  const entry = place(set, select)
   if (select) {
     seek.value = ''
     only = ''

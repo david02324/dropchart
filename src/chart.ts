@@ -41,7 +41,17 @@ export interface ScrollPoint {
   omit?: boolean
 }
 
+export interface Brief {
+  taps: number
+  holds: number
+  length: number
+  tempo: string
+  facts: string
+  rating: string
+}
+
 export interface Chart {
+  brief?: Brief
   format: 'osu' | 'sm' | 'bms'
   title: string
   artist: string
@@ -92,6 +102,7 @@ export interface ChartSet {
   stored?: number
   mark?: string
   bundled?: boolean
+  lite?: boolean
   folder?: string
   origin?: string
   files: Map<string, Uint8Array>
